@@ -157,6 +157,23 @@ export class BackupManager implements OnModuleInit {
   }
 
   public async backupApp(appUrn: AppUrn, wasRunning = false, context?: AppJobContext, backendId?: string, reservationId?: string) {
+    let id: string;
+
+    try {
+      id = await this.backupWithBackend(appUrn, wasRunning, context, backendId, reservationId);
+    } catch (error) {
+      // A cancelled job is not a failed backup.
+      if (!context?.signal.aborted) {
+        await this.recordBackupResult(appUrn, { success: false, error: error instanceof Error ? error.message : String(error) });
+      }
+      throw error;
+    }
+
+    await this.recordBackupResult(appUrn, { success: true });
+    return id;
+  }
+
+  private async backupWithBackend(appUrn: AppUrn, wasRunning: boolean, context?: AppJobContext, backendId?: string, reservationId?: string) {
     return this.withBackend(
       appUrn,
       backendId,
@@ -173,6 +190,14 @@ export class BackupManager implements OnModuleInit {
       reservationId,
       context?.signal,
     );
+  }
+
+  private async recordBackupResult(appUrn: AppUrn, result: Parameters<AppsRepository['recordBackupResult']>[1]) {
+    try {
+      await this.appsRepository.recordBackupResult(appUrn, result);
+    } catch (error) {
+      this.logger.warn(`Failed to record the backup status of ${appUrn}:`, error);
+    }
   }
 
   public async createBackup(appUrn: AppUrn, wasRunning = false, context?: AppJobContext, options?: { mode: 'full' }) {

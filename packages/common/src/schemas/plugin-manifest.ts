@@ -2,6 +2,7 @@ import { type } from 'arktype';
 import { arkAppUrn } from '../types/app-urn.js';
 import { formFieldSchema } from './app-info.js';
 import { backupBackendSchema } from './backup-backend.js';
+import { pluginWidgetSchema } from './plugin-widget.js';
 
 export const PLUGIN_CAPABILITIES = ['compose', 'backup-backend', 'dashboard-widget'] as const;
 export type PluginCapability = (typeof PLUGIN_CAPABILITIES)[number];
@@ -99,6 +100,8 @@ export const pluginManifestObjectSchema = type({
   settings: pluginSettingsSchema.default(() => ({ global: [], per_app: [] })),
   app_settings: pluginAppSettingsSchema.optional(),
   backup_backend: backupBackendSchema.optional(),
+  /** Dashboard widgets, rendered by Runtipi from a fixed set of types and backend data sources. */
+  widgets: pluginWidgetSchema.array().default(() => []),
 });
 
 const TEMPLATE_REGEX = /\{\{\s*([^}]*?)\s*\}\}/g;
@@ -154,6 +157,15 @@ export const getManifestReferenceErrors = (manifest: typeof pluginManifestObject
         errors.push(`backup_backend environment variable ${name} must be a valid non-reserved name and reference a declared setting`);
       }
     }
+  }
+
+  if (manifest.widgets.length > 0 && !manifest.capabilities.includes('dashboard-widget')) {
+    errors.push('widgets require the dashboard-widget capability');
+  }
+
+  const widgetIds = manifest.widgets.map((widget) => widget.id);
+  if (new Set(widgetIds).size !== widgetIds.length) {
+    errors.push('widgets must have unique ids');
   }
 
   return errors;

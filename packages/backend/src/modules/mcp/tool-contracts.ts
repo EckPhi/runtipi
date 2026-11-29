@@ -11,7 +11,7 @@ export const urnSchema = type(/^[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+$/).describe(
   'App URN returned by search_apps or list_apps, including its store suffix, e.g. bookstack:runtipi.',
 );
 export const appInput = type({ urn: urnSchema });
-export const backupInput = type({ urn: urnSchema, filename: 'string' });
+export const backupInput = type({ urn: urnSchema, filename: 'string?', id: 'string?', backendId: 'string?' });
 const object = type('Record<string, unknown>');
 const nullableText = type('string | null');
 const success = type({ success: 'boolean' });

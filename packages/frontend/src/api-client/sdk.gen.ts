@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcknowledgeWelcomeData, AcknowledgeWelcomeResponses, AppContextData, AppContextResponses, AppEventsData, AppEventsResponses, AppLogsEventsData, AppLogsEventsResponses, BackupAllAppsData, BackupAllAppsResponses, BackupAppData, BackupAppResponses, CancelAppJobData, CancelAppJobResponses, ChangePasswordData, ChangePasswordResponses, ChangeUsernameData, ChangeUsernameResponses, CheckData, CheckErrors, CheckResponses, CreateAgentCredentialData, CreateAgentCredentialResponses, CreateAppStoreData, CreateAppStoreResponses, CreateCustomAppData, CreateCustomAppResponses, CreateLinkData, CreateLinkResponses, DeleteAppBackupData, DeleteAppBackupResponses, DeleteAppStoreData, DeleteAppStoreResponses, DeleteLinkData, DeleteLinkResponses, DisablePluginData, DisablePluginResponses, DisableTotpData, DisableTotpResponses, DisableUserConfigData, DisableUserConfigResponses, DownloadBackupData, DownloadBackupResponses, DownloadLocalCertificateData, DownloadLocalCertificateResponses, EditLinkData, EditLinkResponses, EnablePluginData, EnablePluginResponses, EnableUserConfigData, EnableUserConfigResponses, ForwardAuthData, ForwardAuthResponses, GetAllAppStoresData, GetAllAppStoresResponses, GetAppBackupsData, GetAppBackupsResponses, GetAppComposeDiffData, GetAppComposeDiffResponses, GetAppConfigDiffData, GetAppConfigDiffResponses, GetAppData, GetAppJobData, GetAppJobResponses, GetAppResponses, GetCatalogPluginData, GetCatalogPluginResponses, GetEditableAppConfigData, GetEditableAppConfigResponses, GetEnabledAppStoresData, GetEnabledAppStoresResponses, GetGuestAppsData, GetGuestAppsResponses, GetGuestLinksData, GetGuestLinksResponses, GetImageData, GetImageResponses, GetInstalledAppsData, GetInstalledAppsResponses, GetInstalledPluginData, GetInstalledPluginResponses, GetInstalledPluginsData, GetInstalledPluginsResponses, GetLinksData, GetLinksResponses, GetRandomPortData, GetRandomPortResponses, GetTemplateDiffData, GetTemplateDiffResponses, GetTotpUriData, GetTotpUriResponses, GetTranslationData, GetTranslationResponses, GetUserConfigData, GetUserConfigResponses, IgnoreAppVersionData, IgnoreAppVersionResponses, IncrementAllAppVersionsData, IncrementAllAppVersionsResponses, InstallAppData, InstallAppResponses, InstallPluginData, InstallPluginResponses, ListAgentCredentialsData, ListAgentCredentialsResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, PullAppStoresData, PullAppStoresResponses, RegisterData, RegisterResponses, RemovePluginData, RemovePluginResponses, ResetAppData, ResetAppResponses, ResetPasswordData, ResetPasswordResponses, RestartAllAppsData, RestartAllAppsResponses, RestartAppData, RestartAppResponses, RestoreAppBackupData, RestoreAppBackupResponses, RevokeAgentCredentialData, RevokeAgentCredentialResponses, RuntipiLogsEventsData, RuntipiLogsEventsResponses, SearchAppsData, SearchAppsResponses, SearchCatalogData, SearchCatalogResponses, SeedDatabaseData, SeedDatabaseResponses, SetAllAppSubnetToNullData, SetAllAppSubnetToNullResponses, SetAllAppUpdateAvailableData, SetAllAppUpdateAvailableResponses, SetupTotpData, SetupTotpResponses, StartAllApps2Data, StartAllApps2Responses, StartAllAppsData, StartAllAppsResponses, StartAppData, StartAppResponses, StopAllAppsData, StopAllAppsResponses, StopAppData, StopAppResponses, SyncWithTemplateData, SyncWithTemplateResponses, SystemLoadData, SystemLoadResponses, TraefikData, TraefikResponses, UnignoreAppVersionData, UnignoreAppVersionResponses, UninstallAllAppsData, UninstallAllAppsResponses, UninstallAppData, UninstallAppResponses, UpdateAllAppsData, UpdateAllAppsResponses, UpdateAppData, UpdateAppMetadataData, UpdateAppMetadataResponses, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsResponses, UpdateAppStoreData, UpdateAppStoreResponses, UpdateCustomAppData, UpdateCustomAppResponses, UpdateEditableAppConfigData, UpdateEditableAppConfigResponses, UpdateGlobalConfigData, UpdateGlobalConfigResponses, UpdatePluginData, UpdatePluginResponses, UpdateUserConfigData, UpdateUserConfigResponses, UpdateUserSettingsData, UpdateUserSettingsResponses, UploadAppImageData, UploadAppImageResponses, UploadBackupData, UploadBackupResponses, UserContextData, UserContextResponses, VerifyTotpData, VerifyTotpResponses } from './types.gen';
+import type { AcknowledgeWelcomeData, AcknowledgeWelcomeResponses, AppContextData, AppContextResponses, AppEventsData, AppEventsResponses, AppLogsEventsData, AppLogsEventsResponses, BackupAllAppsData, BackupAllAppsResponses, BackupAppData, BackupAppResponses, CancelAppJobData, CancelAppJobResponses, ChangePasswordData, ChangePasswordResponses, ChangeUsernameData, ChangeUsernameResponses, CheckData, CheckErrors, CheckResponses, ConfigureBackupData, ConfigureBackupResponses, CreateAgentCredentialData, CreateAgentCredentialResponses, CreateAppStoreData, CreateAppStoreResponses, CreateCustomAppData, CreateCustomAppResponses, CreateLinkData, CreateLinkResponses, DeleteAppBackupData, DeleteAppBackupResponses, DeleteAppStoreData, DeleteAppStoreResponses, DeleteLinkData, DeleteLinkResponses, DisablePluginData, DisablePluginResponses, DisableTotpData, DisableTotpResponses, DisableUserConfigData, DisableUserConfigResponses, DownloadBackupData, DownloadBackupResponses, DownloadLocalCertificateData, DownloadLocalCertificateResponses, EditLinkData, EditLinkResponses, EnablePluginData, EnablePluginResponses, EnableUserConfigData, EnableUserConfigResponses, ForwardAuthData, ForwardAuthResponses, GetAllAppStoresData, GetAllAppStoresResponses, GetAppBackupsData, GetAppBackupsResponses, GetAppComposeDiffData, GetAppComposeDiffResponses, GetAppConfigDiffData, GetAppConfigDiffResponses, GetAppData, GetAppJobData, GetAppJobResponses, GetAppResponses, GetBackupBackendsData, GetBackupBackendsResponses, GetBackupSettingsData, GetBackupSettingsResponses, GetCatalogPluginData, GetCatalogPluginResponses, GetEditableAppConfigData, GetEditableAppConfigResponses, GetEnabledAppStoresData, GetEnabledAppStoresResponses, GetGuestAppsData, GetGuestAppsResponses, GetGuestLinksData, GetGuestLinksResponses, GetImageData, GetImageResponses, GetInstalledAppsData, GetInstalledAppsResponses, GetInstalledPluginData, GetInstalledPluginResponses, GetInstalledPluginsData, GetInstalledPluginsResponses, GetLinksData, GetLinksResponses, GetRandomPortData, GetRandomPortResponses, GetTemplateDiffData, GetTemplateDiffResponses, GetTotpUriData, GetTotpUriResponses, GetTranslationData, GetTranslationResponses, GetUserConfigData, GetUserConfigResponses, IgnoreAppVersionData, IgnoreAppVersionResponses, IncrementAllAppVersionsData, IncrementAllAppVersionsResponses, InstallAppData, InstallAppResponses, InstallPluginData, InstallPluginResponses, ListAgentCredentialsData, ListAgentCredentialsResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, PullAppStoresData, PullAppStoresResponses, RegisterData, RegisterResponses, RemovePluginData, RemovePluginResponses, ResetAppData, ResetAppResponses, ResetPasswordData, ResetPasswordResponses, RestartAllAppsData, RestartAllAppsResponses, RestartAppData, RestartAppResponses, RestoreAppBackupData, RestoreAppBackupResponses, RevokeAgentCredentialData, RevokeAgentCredentialResponses, RuntipiLogsEventsData, RuntipiLogsEventsResponses, SearchAppsData, SearchAppsResponses, SearchCatalogData, SearchCatalogResponses, SeedDatabaseData, SeedDatabaseResponses, SetAllAppSubnetToNullData, SetAllAppSubnetToNullResponses, SetAllAppUpdateAvailableData, SetAllAppUpdateAvailableResponses, SetupTotpData, SetupTotpResponses, StartAllApps2Data, StartAllApps2Responses, StartAllAppsData, StartAllAppsResponses, StartAppData, StartAppResponses, StopAllAppsData, StopAllAppsResponses, StopAppData, StopAppResponses, SyncWithTemplateData, SyncWithTemplateResponses, SystemLoadData, SystemLoadResponses, TraefikData, TraefikResponses, UnignoreAppVersionData, UnignoreAppVersionResponses, UninstallAllAppsData, UninstallAllAppsResponses, UninstallAppData, UninstallAppResponses, UpdateAllAppsData, UpdateAllAppsResponses, UpdateAppData, UpdateAppMetadataData, UpdateAppMetadataResponses, UpdateAppResponses, UpdateAppSettingsData, UpdateAppSettingsResponses, UpdateAppStoreData, UpdateAppStoreResponses, UpdateCustomAppData, UpdateCustomAppResponses, UpdateEditableAppConfigData, UpdateEditableAppConfigResponses, UpdateGlobalConfigData, UpdateGlobalConfigResponses, UpdatePluginData, UpdatePluginResponses, UpdateUserConfigData, UpdateUserConfigResponses, UpdateUserSettingsData, UpdateUserSettingsResponses, UploadAppImageData, UploadAppImageResponses, UploadBackupData, UploadBackupResponses, UserContextData, UserContextResponses, VerifyTotpData, VerifyTotpResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -283,6 +283,47 @@ export const stopAllApps = <ThrowOnError extends boolean = false>(options?: Opti
 
 export const restartAllApps = <ThrowOnError extends boolean = false>(options?: Options<RestartAllAppsData, ThrowOnError>): RequestResult<RestartAllAppsResponses, unknown, ThrowOnError> => (options?.client ?? client).post<RestartAllAppsResponses, unknown, ThrowOnError>({ url: '/api/app-lifecycle/restart-all', ...options });
 
+export const searchCatalog = <ThrowOnError extends boolean = false>(options?: Options<SearchCatalogData, ThrowOnError>): RequestResult<SearchCatalogResponses, unknown, ThrowOnError> => (options?.client ?? client).get<SearchCatalogResponses, unknown, ThrowOnError>({ url: '/api/plugins/catalog/search', ...options });
+
+export const getCatalogPlugin = <ThrowOnError extends boolean = false>(options: Options<GetCatalogPluginData, ThrowOnError>): RequestResult<GetCatalogPluginResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCatalogPluginResponses, unknown, ThrowOnError>({ url: '/api/plugins/catalog/{urn}', ...options });
+
+export const getInstalledPlugins = <ThrowOnError extends boolean = false>(options?: Options<GetInstalledPluginsData, ThrowOnError>): RequestResult<GetInstalledPluginsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetInstalledPluginsResponses, unknown, ThrowOnError>({ url: '/api/plugins/installed', ...options });
+
+export const getInstalledPlugin = <ThrowOnError extends boolean = false>(options: Options<GetInstalledPluginData, ThrowOnError>): RequestResult<GetInstalledPluginResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetInstalledPluginResponses, unknown, ThrowOnError>({ url: '/api/plugins/installed/{urn}', ...options });
+
+export const installPlugin = <ThrowOnError extends boolean = false>(options: Options<InstallPluginData, ThrowOnError>): RequestResult<InstallPluginResponses, unknown, ThrowOnError> => (options.client ?? client).post<InstallPluginResponses, unknown, ThrowOnError>({
+    url: '/api/plugins/{urn}/install',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const updatePlugin = <ThrowOnError extends boolean = false>(options: Options<UpdatePluginData, ThrowOnError>): RequestResult<UpdatePluginResponses, unknown, ThrowOnError> => (options.client ?? client).post<UpdatePluginResponses, unknown, ThrowOnError>({
+    url: '/api/plugins/{urn}/update',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const removePlugin = <ThrowOnError extends boolean = false>(options: Options<RemovePluginData, ThrowOnError>): RequestResult<RemovePluginResponses, unknown, ThrowOnError> => (options.client ?? client).delete<RemovePluginResponses, unknown, ThrowOnError>({ url: '/api/plugins/{urn}', ...options });
+
+export const enablePlugin = <ThrowOnError extends boolean = false>(options: Options<EnablePluginData, ThrowOnError>): RequestResult<EnablePluginResponses, unknown, ThrowOnError> => (options.client ?? client).post<EnablePluginResponses, unknown, ThrowOnError>({ url: '/api/plugins/{urn}/enable', ...options });
+
+export const disablePlugin = <ThrowOnError extends boolean = false>(options: Options<DisablePluginData, ThrowOnError>): RequestResult<DisablePluginResponses, unknown, ThrowOnError> => (options.client ?? client).post<DisablePluginResponses, unknown, ThrowOnError>({ url: '/api/plugins/{urn}/disable', ...options });
+
+export const updateGlobalConfig = <ThrowOnError extends boolean = false>(options: Options<UpdateGlobalConfigData, ThrowOnError>): RequestResult<UpdateGlobalConfigResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateGlobalConfigResponses, unknown, ThrowOnError>({
+    url: '/api/plugins/{urn}/config',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
 export const appEvents = <ThrowOnError extends boolean = false>(options?: Options<AppEventsData, ThrowOnError>): RequestResult<AppEventsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AppEventsResponses, unknown, ThrowOnError>({ url: '/api/sse/app', ...options });
 
 export const appLogsEvents = <ThrowOnError extends boolean = false>(options?: Options<AppLogsEventsData, ThrowOnError>): RequestResult<AppLogsEventsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AppLogsEventsResponses, unknown, ThrowOnError>({ url: '/api/sse/app-logs', ...options });
@@ -313,6 +354,8 @@ export const editLink = <ThrowOnError extends boolean = false>(options: Options<
     }
 });
 
+export const getBackupBackends = <ThrowOnError extends boolean = false>(options?: Options<GetBackupBackendsData, ThrowOnError>): RequestResult<GetBackupBackendsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetBackupBackendsResponses, unknown, ThrowOnError>({ url: '/api/backups/backends', ...options });
+
 export const backupApp = <ThrowOnError extends boolean = false>(options: Options<BackupAppData, ThrowOnError>): RequestResult<BackupAppResponses, unknown, ThrowOnError> => (options.client ?? client).post<BackupAppResponses, unknown, ThrowOnError>({ url: '/api/backups/{urn}/backup', ...options });
 
 export const restoreAppBackup = <ThrowOnError extends boolean = false>(options: Options<RestoreAppBackupData, ThrowOnError>): RequestResult<RestoreAppBackupResponses, unknown, ThrowOnError> => (options.client ?? client).post<RestoreAppBackupResponses, unknown, ThrowOnError>({
@@ -334,6 +377,17 @@ export const deleteAppBackup = <ThrowOnError extends boolean = false>(options: O
 });
 
 export const getAppBackups = <ThrowOnError extends boolean = false>(options: Options<GetAppBackupsData, ThrowOnError>): RequestResult<GetAppBackupsResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetAppBackupsResponses, unknown, ThrowOnError>({ url: '/api/backups/{urn}', ...options });
+
+export const getBackupSettings = <ThrowOnError extends boolean = false>(options: Options<GetBackupSettingsData, ThrowOnError>): RequestResult<GetBackupSettingsResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetBackupSettingsResponses, unknown, ThrowOnError>({ url: '/api/backups/{urn}/backend', ...options });
+
+export const configureBackup = <ThrowOnError extends boolean = false>(options: Options<ConfigureBackupData, ThrowOnError>): RequestResult<ConfigureBackupResponses, unknown, ThrowOnError> => (options.client ?? client).put<ConfigureBackupResponses, unknown, ThrowOnError>({
+    url: '/api/backups/{urn}/backend',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 export const downloadBackup = <ThrowOnError extends boolean = false>(options: Options<DownloadBackupData, ThrowOnError>): RequestResult<DownloadBackupResponses, unknown, ThrowOnError> => (options.client ?? client).get<DownloadBackupResponses, unknown, ThrowOnError>({ url: '/api/backups/{urn}/{filename}/download', ...options });
 

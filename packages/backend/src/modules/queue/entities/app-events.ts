@@ -35,6 +35,8 @@ const backupAppCommandSchema = type({
   ...appCommandFields,
   command: type.unit('backup'),
   wasRunningBeforeBackup: 'boolean',
+  backendId: 'string?',
+  backendReservation: 'string.uuid?',
 });
 
 const uninstallAppCommandSchema = type({
@@ -47,6 +49,8 @@ const restoreAppCommandSchema = type({
   ...appCommandFields,
   command: type.unit('restore'),
   filename: 'string',
+  backendId: 'string?',
+  backendReservation: 'string.uuid?',
 });
 
 const updateAppCommandSchema = type({

@@ -46,6 +46,13 @@ import type {
 
 import { type SSE, type Topic, sseSchema } from './sse.js';
 import { appJobSchema, type AppJob } from './app-job.js';
+export { backupBackendSchema, backupBackendIdSchema, backupEntrySchema, backupIdSchema, backupReferenceSchema } from './backup-backend.js';
+export type { BackupBackendDefinition, BackupEntry, BackupReference } from './backup-backend.js';
+
+import { type SSE, type Topic, sseSchema } from './sse.js';
+import { appJobSchema, type AppJob } from './app-job.js';
+export { backupBackendSchema, backupBackendIdSchema, backupEntrySchema, backupIdSchema, backupReferenceSchema } from './backup-backend.js';
+export type { BackupBackendDefinition, BackupEntry, BackupReference } from './backup-backend.js';
 
 export {
   parseComposeJson,
@@ -85,7 +92,16 @@ export {
   type ServicesSchema,
   appJobSchema,
   type AppJob,
+  backupBackendSchema,
+  backupBackendIdSchema,
+  backupEntrySchema,
+  backupIdSchema,
+  backupReferenceSchema,
+  type BackupBackendDefinition,
+  type BackupEntry,
+  type BackupReference,
   PLUGIN_CAPABILITIES,
+  pluginManifestBaseSchema,
   pluginManifestSchema,
   pluginManifestObjectSchema,
   pluginSettingsSchema,

@@ -11,6 +11,8 @@ export class RestoreAppCommand extends AppLifecycleCommand {
     moduleRef: ModuleRef,
     docker: Dockerode,
     private readonly filename: string,
+    private readonly backendId?: string,
+    private readonly backendReservation?: string,
   ) {
     super(moduleRef, docker);
   }
@@ -23,6 +25,7 @@ export class RestoreAppCommand extends AppLifecycleCommand {
     let appStopped = false;
 
     try {
+      backupManager.assertBackendReservation(appUrn, this.backendId, this.backendReservation);
       logger.info(`Stopping app ${appUrn} for restore operation`);
       try {
         await dockerService.composeApp(appUrn, 'stop');
@@ -34,7 +37,11 @@ export class RestoreAppCommand extends AppLifecycleCommand {
       }
       appStopped = true;
 
-      await backupManager.restoreApp(appUrn, this.filename, { allowPartial: true });
+      await backupManager.restoreApp(appUrn, this.filename, {
+        allowPartial: true,
+        ...(this.backendId ? { backendId: this.backendId } : {}),
+        ...(this.backendReservation ? { reservationId: this.backendReservation } : {}),
+      });
 
       logger.info(`App ${appUrn} restored!`);
       return { success: true, message: `App ${appUrn} restored successfully`, appStopped };

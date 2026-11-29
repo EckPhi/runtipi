@@ -11,6 +11,8 @@ import { StartAppHandler } from './start-app.handler';
 
 export type RestoreAppParams = {
   filename: string;
+  backendId?: string;
+  backendReservation?: string;
 };
 
 @Injectable()
@@ -42,7 +44,15 @@ export class RestoreAppHandler implements ILifecycleHandler<RestoreAppParams> {
     const requestId = generateRequestId();
 
     return this.operations.submit(appUrn, 'restore', requestId, async (progress) => {
-      const result = await this.appEventsQueue.publish({ appUrn, command: 'restore', requestId, filename, form: app.config });
+      const result = await this.appEventsQueue.publish({
+        appUrn,
+        command: 'restore',
+        requestId,
+        filename,
+        backendId: params?.backendId,
+        backendReservation: params?.backendReservation,
+        form: app.config,
+      });
       const { success, message } = result;
       const appStopped = 'appStopped' in result && result.appStopped === true;
 

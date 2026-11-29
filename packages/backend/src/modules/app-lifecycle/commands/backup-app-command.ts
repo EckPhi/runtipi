@@ -11,6 +11,8 @@ export class BackupAppCommand extends AppLifecycleCommand {
     docker: Dockerode,
     private readonly wasRunningBeforeBackup: boolean,
     private readonly context?: AppJobContext,
+    private readonly backendId?: string,
+    private readonly backendReservation?: string,
   ) {
     super(moduleRef, docker);
   }
@@ -19,7 +21,12 @@ export class BackupAppCommand extends AppLifecycleCommand {
     const backups = this.moduleRef.get(BackupManager, { strict: false });
 
     try {
-      await backups.backupApp(appUrn, this.wasRunningBeforeBackup, this.context);
+      await backups.backupApp(
+        appUrn,
+        this.wasRunningBeforeBackup,
+        this.context,
+        ...(this.backendId ? [this.backendId, ...(this.backendReservation ? [this.backendReservation] : [])] : []),
+      );
 
       return { success: true, message: `App ${appUrn} backed up successfully` };
     } catch (error) {

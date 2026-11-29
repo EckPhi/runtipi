@@ -18,6 +18,9 @@ import { AppFilesManager } from '@/modules/apps/app-files-manager';
 import { AppHelpers } from '@/modules/apps/app.helpers';
 import { AppsRepository } from '@/modules/apps/apps.repository';
 import { AppsService } from '@/modules/apps/apps.service';
+import { BackupBackendResolver } from '@/modules/backups/backends/backup-backend.resolver';
+import { PluginContainerRunner } from '@/modules/backups/backends/plugin-container.runner';
+import { PluginsRepository } from '@/modules/plugins/plugins.repository';
 import { BackupManager } from '@/modules/backups/backup.manager';
 import { DOCKERODE } from '@/modules/docker/docker.constants';
 import { DockerService } from '@/modules/docker/docker.service';
@@ -133,6 +136,9 @@ describe('App lifecycle', () => {
         AppStoreRepository,
         FilesystemService,
         BackupManager,
+        BackupBackendResolver,
+        PluginContainerRunner,
+        PluginsRepository,
         QueueFactory,
         AppLifecycleCommandFactory,
         AppFilesManager,

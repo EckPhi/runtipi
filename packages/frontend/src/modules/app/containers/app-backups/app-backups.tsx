@@ -13,8 +13,9 @@ import { TablePagination } from '@/components/ui/TablePagination/TablePagination
 import { useDisclosure } from '@/lib/hooks/use-disclosure';
 import type { AppBackup, AppInfo, AppStatus } from '@/types/app.types';
 import type { TranslatableError } from '@/types/error.types';
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import React from 'react';
+import { BackupBackendSettings } from './backup-backend-settings';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { BackupAppDialog } from '../../components/dialogs/backup-app-dialog/backup-app-dialog';
@@ -37,7 +38,7 @@ export const AppBackups = ({ info, status }: Props) => {
   const deleteBackupModalDisclosure = useDisclosure();
   const uploadModalDisclosure = useDisclosure();
 
-  const { data } = useSuspenseQuery({
+  const { data, error, isPending } = useQuery({
     ...getAppBackupsOptions({ path: { urn: info.urn }, query: { page, pageSize: 5 } }),
   });
 
@@ -99,10 +100,11 @@ export const AppBackups = ({ info, status }: Props) => {
   };
 
   const handleDownloadClick = (backup: AppBackup) => {
-    window.open(`/api/backups/${info.urn}/${backup.id}/download`);
+    window.open(`/api/backups/${encodeURIComponent(info.urn)}/${encodeURIComponent(backup.id)}/download`);
   };
 
   const disableActions =
+    isPending ||
     status === 'missing' ||
     status === 'updating' ||
     status === 'backing_up' ||
@@ -119,14 +121,24 @@ export const AppBackups = ({ info, status }: Props) => {
           <h3 className="h3 mb-0">{t('BACKUPS_LIST')}</h3>
         </div>
         <div className="d-flex flex-column flex-sm-row gap-2">
-          <Button onClick={uploadModalDisclosure.open} disabled={disableActions}>
-            {t('APP_BACKUP_UPLOAD')}
-          </Button>
+          {data?.backend.download && (
+            <Button onClick={uploadModalDisclosure.open} disabled={disableActions}>
+              {t('APP_BACKUP_UPLOAD')}
+            </Button>
+          )}
           <Button onClick={backupModalDisclosure.open} disabled={disableActions}>
             {t('BACKUPS_LIST_BACKUP_NOW')}
           </Button>
         </div>
       </div>
+      <BackupBackendSettings appUrn={info.urn} disabled={disableActions} onChanged={() => setPage(1)} />
+      {data && <p className="px-4 pt-3 text-muted">{t('BACKUP_BACKEND_ACTIVE', { name: data.backend.name })}</p>}
+      {error && (
+        <p role="alert" className="p-4 text-danger">
+          {t('BACKUP_BACKEND_LIST_ERROR')}
+        </p>
+      )}
+      {isPending && <output className="block p-4">{t('LOADING')}</output>}
       <Table>
         <TableHeader>
           <TableRow>
@@ -137,19 +149,22 @@ export const AppBackups = ({ info, status }: Props) => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.data.map((backup) => (
+          {(data?.data ?? []).map((backup) => (
             <TableRow key={backup.id}>
-              <TableCell>{backup.id}</TableCell>
               <TableCell>
-                <FileSize size={backup.size} />
+                {backup.id}
+                <div className="text-muted text-sm">{backup.backendName}</div>
               </TableCell>
+              <TableCell>{backup.size === null ? t('BACKUP_SIZE_UNKNOWN') : <FileSize size={backup.size} />}</TableCell>
               <TableCell>
                 <DateFormat date={new Date(backup.date)} />
               </TableCell>
               <TableCell align="right">
-                <Button size="sm" variant="ghost" onClick={() => handleDownloadClick(backup)} disabled={disableActions} className="me-1">
-                  {t('APP_BACKUP_DOWNLOAD')}
-                </Button>
+                {backup.download && (
+                  <Button size="sm" variant="ghost" onClick={() => handleDownloadClick(backup)} disabled={disableActions} className="me-1">
+                    {t('APP_BACKUP_DOWNLOAD')}
+                  </Button>
+                )}
                 <Button size="sm" variant="ghost" onClick={() => handleRestoreClick(backup)} disabled={disableActions} className="me-1">
                   {t('APP_RESTORE_SUBMIT')}
                 </Button>
@@ -163,7 +178,7 @@ export const AppBackups = ({ info, status }: Props) => {
       </Table>
       <div className="card-footer d-flex justify-content-end">
         <TablePagination
-          totalPages={Math.max(1, data.lastPage)}
+          totalPages={Math.max(1, data?.lastPage ?? 1)}
           currentPage={page}
           onPageChange={(p) => setPage(p)}
           onBack={() => setPage(page - 1)}
@@ -181,13 +196,27 @@ export const AppBackups = ({ info, status }: Props) => {
         backup={selectedBackup}
         isOpen={restoreModalDisclosure.isOpen}
         onClose={restoreModalDisclosure.close}
-        onConfirm={() => selectedBackup && restoreAppBackup.mutate({ path: { urn: info.urn }, body: { filename: selectedBackup.id } })}
+        onConfirm={() =>
+          selectedBackup &&
+          restoreAppBackup.mutate({
+            path: { urn: info.urn },
+            body:
+              selectedBackup.backendId === 'local' ? { filename: selectedBackup.id } : { backendId: selectedBackup.backendId, id: selectedBackup.id },
+          })
+        }
       />
       <DeleteAppBackupDialog
         backup={selectedBackup}
         isOpen={deleteBackupModalDisclosure.isOpen}
         onClose={deleteBackupModalDisclosure.close}
-        onConfirm={() => selectedBackup && deleteAppBackup.mutate({ path: { urn: info.urn }, body: { filename: selectedBackup.id } })}
+        onConfirm={() =>
+          selectedBackup &&
+          deleteAppBackup.mutate({
+            path: { urn: info.urn },
+            body:
+              selectedBackup.backendId === 'local' ? { filename: selectedBackup.id } : { backendId: selectedBackup.backendId, id: selectedBackup.id },
+          })
+        }
       />
       <UploadBackupDialog isOpen={uploadModalDisclosure.isOpen} onClose={uploadModalDisclosure.close} onConfirm={handleUploadConfirm} />
     </div>

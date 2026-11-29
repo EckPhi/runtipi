@@ -9,6 +9,7 @@ import { AppsService } from './modules/apps/apps.service';
 import { AuthGuard } from './modules/auth/auth.guard';
 import { MarketplaceService } from './modules/marketplace/marketplace.service';
 import type { UserDto } from './modules/user/dto/user.dto';
+import { BackupsService } from './modules/backups/backups.service';
 import { ApiResponse } from '@nestjs/swagger';
 
 @Controller()
@@ -20,6 +21,7 @@ export class AppController {
     private readonly configuration: ConfigurationService,
     private readonly appsService: AppsService,
     private readonly marketplaceService: MarketplaceService,
+    private readonly backupsService: BackupsService,
   ) {}
 
   @Get('/user-context')
@@ -71,6 +73,8 @@ export class AppController {
   @Patch('/user-settings')
   @UseGuards(AuthGuard)
   async updateUserSettings(@Body() body: UserSettingsBody) {
+    if (body.backupBackend && body.backupBackend !== this.configuration.get('userSettings').backupBackend)
+      await this.backupsService.validateBackend(body.backupBackend);
     await this.configuration.setUserSettings(body);
   }
 

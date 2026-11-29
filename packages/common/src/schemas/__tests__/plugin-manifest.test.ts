@@ -126,3 +126,21 @@ describe('pluginManifestSchema app_settings', () => {
     expect(pluginManifestSchema(manifest)).toBeInstanceOf(type.errors);
   });
 });
+
+it('validates backend capability and declared environment references', () => {
+  const commands = Object.fromEntries(['create', 'list', 'restore', 'delete', 'prune'].map((operation) => [operation, ['fixture', operation]]));
+  const backup_backend = { version: 1, image: 'fixture:1', commands };
+  expect(pluginManifestSchema({ ...validManifest, backup_backend })).toBeInstanceOf(type.errors);
+  const manifest = { ...validManifest, capabilities: ['backup-backend'], backup_backend };
+  expect(pluginManifestSchema(manifest)).not.toBeInstanceOf(type.errors);
+  expect(
+    pluginManifestSchema({ ...manifest, backup_backend: { ...backup_backend, environment: { TOKEN: { scope: 'global', setting: 'MISSING' } } } }),
+  ).toBeInstanceOf(type.errors);
+  expect(
+    pluginManifestSchema({
+      ...manifest,
+      backup_backend: { ...backup_backend, environment: { RUNTIPI_APP_URN: { scope: 'global', setting: 'TOKEN' } } },
+      settings: { global: [{ type: 'password', env_variable: 'TOKEN', label: 'Token' }] },
+    }),
+  ).toBeInstanceOf(type.errors);
+});

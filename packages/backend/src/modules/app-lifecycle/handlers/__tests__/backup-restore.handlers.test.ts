@@ -54,7 +54,7 @@ describe('BackupAppHandler', () => {
     expect(result.requestId).toEqual(expect.any(String));
     expect(statusManager.transitionTo).toHaveBeenCalledWith(12, appUrn, 'backing_up');
     expect(commandFactory.execute).toHaveBeenCalledWith(
-      { appUrn, command: 'backup', requestId: result.requestId, form: { foo: 'bar' }, wasRunningBeforeBackup: false },
+      { appUrn, command: 'backup', requestId: result.requestId, form: { foo: 'bar' }, backendId: 'local', wasRunningBeforeBackup: false },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(statusManager.emitSuccess).toHaveBeenCalledWith({

@@ -1,14 +1,25 @@
 import path from 'node:path';
+import fs from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { eq } from 'drizzle-orm';
-import { app } from '../../packages/backend/src/core/database/drizzle/schema';
-import { installApp, loginUser } from '../fixtures/fixtures';
+import { app, plugin } from '../../packages/backend/src/core/database/drizzle/schema';
+import { createTestUser, installApp, loginUser } from '../fixtures/fixtures';
+import { testUser } from '../helpers/constants';
 import { clearDatabase, db } from '../helpers/db';
 import { deleteFile, readFile, writeFile } from '../helpers/settings';
 
-test.beforeEach(async ({ page, context }) => {
+test.beforeEach(async ({ page, context }, testInfo) => {
   await clearDatabase();
-  await loginUser(page, context);
+  if (testInfo.title.startsWith('a plugin backend')) {
+    test.setTimeout(120000);
+    // This smoke test covers backup behavior; authenticate without racing the
+    // login page's asynchronous cache invalidation/navigation.
+    await createTestUser();
+    const login = await page.request.post('/api/auth/login', { data: { username: testUser.email, password: testUser.password } });
+    expect(login.ok()).toBe(true);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 60000 });
+  } else await loginUser(page, context);
 });
 
 test('user can backup and restore an app', async ({ page, isMobile }) => {
@@ -141,4 +152,60 @@ test('user config is preserved when restoring from a backup', async ({ page, isM
       { timeout: 60000 },
     )
     .toBe('version: "3.9"');
+});
+
+test('a plugin backend creates, restores and deletes app backups through the UI', async ({ page, isMobile }, testInfo) => {
+  test.skip(process.env.RUNTIPI_BACKUP_DOCKER_TEST !== '1', 'Requires the built runtipi-backup-fixture:1 image');
+  test.slow();
+  const store = await db.query.appStore.findFirst();
+  if (!store) throw new Error('No app store found');
+  const pluginId = 'incremental-fixture';
+  const pluginUrn = `${pluginId}:${store.slug}`;
+  const manifest = JSON.parse(await fs.readFile('examples/backup-backends/content-addressed/plugin.json', 'utf8'));
+  manifest.urn = pluginUrn;
+  await writeFile(path.join('plugins', store.slug, pluginId, 'plugin.json'), JSON.stringify(manifest));
+  await db
+    .insert(plugin)
+    .values({ urn: pluginUrn, pluginId, pluginStoreSlug: store.slug, installedVersion: '1.0.0', tipiVersion: 1, enabled: true, globalConfig: {} })
+    .onConflictDoUpdate({ target: plugin.urn, set: { enabled: true, globalConfig: {} } });
+  const appUrn = `whoami:${store.slug}`;
+  const headers = { Origin: new URL(page.url()).origin };
+  try {
+    const install = await page.request.post(`/api/app-lifecycle/${appUrn}/install`, { headers, data: { openPort: false } });
+    expect(install.ok(), await install.text()).toBe(true);
+    await expect.poll(async () => (await db.query.app.findFirst({ where: eq(app.appName, 'whoami') }))?.status, { timeout: 60000 }).toBe('running');
+    await writeFile(path.join('app-data', store.slug, 'whoami', 'fixture.txt'), 'original plugin snapshot');
+    await page.goto(`/app-store/${store.slug}/whoami`);
+    if (isMobile) {
+      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('menuitem', { name: 'Backups' }).click();
+    } else await page.getByRole('tab', { name: 'Backups' }).click();
+    await page.getByRole('combobox', { name: 'Backup backend', exact: true }).click();
+    await page.getByRole('option', { name: 'Incremental fixture', exact: true }).click();
+    await page.getByRole('button', { name: 'Save backend', exact: true }).click();
+    await expect(page.getByText('Active backend: Incremental fixture')).toBeVisible();
+    await expect(page.getByRole('button', { name: /upload backup/i })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Backup now' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Backup', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(1, { timeout: 60000 });
+    await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('plugin-backups.png'), fullPage: true });
+    await writeFile(path.join('app-data', store.slug, 'whoami', 'fixture.txt'), 'changed live data');
+    await page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect
+      .poll(() => readFile(path.join('app-data', store.slug, 'whoami', 'fixture.txt')), { timeout: 60000 })
+      .toBe('original plugin snapshot');
+    await expect.poll(async () => (await db.query.app.findFirst({ where: eq(app.appName, 'whoami') }))?.status, { timeout: 60000 }).toBe('running');
+    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
+    const uninstall = await page.request.delete(`/api/app-lifecycle/${appUrn}/uninstall`, { headers, data: { removeBackups: true } });
+    expect(uninstall.ok(), await uninstall.text()).toBe(true);
+    await expect.poll(() => db.query.app.findFirst({ where: eq(app.appName, 'whoami') }), { timeout: 60000 }).toBeUndefined();
+  } finally {
+    await db.delete(plugin).where(eq(plugin.urn, pluginUrn));
+    await fs.rm(path.join(process.env.BASE_PATH || '.internal', 'plugins', store.slug, pluginId), { recursive: true, force: true });
+  }
 });

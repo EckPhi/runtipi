@@ -68,9 +68,16 @@ export class AppLifecycleCommandFactory {
       case 'reset':
         return new ResetAppCommand(this.moduleRef, this.docker);
       case 'backup':
-        return new BackupAppCommand(this.moduleRef, this.docker, eventData.wasRunningBeforeBackup, context);
+        return new BackupAppCommand(
+          this.moduleRef,
+          this.docker,
+          eventData.wasRunningBeforeBackup,
+          context,
+          eventData.backendId,
+          eventData.backendReservation,
+        );
       case 'restore':
-        return new RestoreAppCommand(this.moduleRef, this.docker, eventData.filename);
+        return new RestoreAppCommand(this.moduleRef, this.docker, eventData.filename, eventData.backendId, eventData.backendReservation);
       case 'generate_env':
         return new GenerateAppEnvCommand(this.moduleRef, this.docker);
       case 'update':

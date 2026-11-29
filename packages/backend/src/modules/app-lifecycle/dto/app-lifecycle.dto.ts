@@ -1,6 +1,6 @@
 import { type } from 'arktype';
 import { createArkDto } from 'nestjs-arktype';
-import { appJobSchema } from '@runtipi/common/schemas';
+import { backupBackendIdSchema, appJobSchema } from '@runtipi/common/schemas';
 
 export const appFormSchema = type({
   port: 'number >= 1024 & number <= 65535?',
@@ -11,6 +11,8 @@ export const appFormSchema = type({
   isVisibleOnGuestDashboard: 'boolean?',
   enableAuth: 'boolean?',
   localSubdomain: '/^[a-zA-Z0-9-]{1,63}$/?',
+  backupBackend: backupBackendIdSchema.optional(),
+  plugins: type({ '[string]': { '[string]': 'string | number | boolean' } }).optional(),
   maxBackups: 'number >= 0 & number <= 100?',
   skipEnv: 'boolean = false',
   skipPull: 'boolean = false',

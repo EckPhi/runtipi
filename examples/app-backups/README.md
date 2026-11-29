@@ -62,3 +62,7 @@ Partial archives contain `runtipi-backup.json` with `{ "version": 1, "partial": 
 When a selected path's parent directory no longer exists, the topmost missing directory is restored as a whole (the archive holds only selected entries inside it), so an interrupted restore removes it again. Keep the restore hook available in the currently installed app definition: partial archives do not contain app files. Full user restores run the hook from the restored app definition.
 
 Migration rollback always takes a full, stopped snapshot, ignoring this policy and both hooks. Partial archives are rejected for migration rollback, and full rollback restores do not run app restore hooks. No plugin system is required.
+
+Alternative storage can use the same staging, hooks, and partial restore flow.
+See [declarative backup backends](../backup-backends/README.md) for the plugin
+protocol and incremental container fixture. Migration recovery stays local.

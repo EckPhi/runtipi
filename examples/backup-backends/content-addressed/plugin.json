@@ -1,0 +1,39 @@
+{
+  "id": "incremental-fixture",
+  "urn": "incremental-fixture:example",
+  "name": "Incremental fixture",
+  "version": "1.0.0",
+  "tipi_version": 1,
+  "short_desc": "Content-addressed local snapshot backend for integration testing",
+  "author": "Runtipi",
+  "source": "https://github.com/EckPhi/runtipi",
+  "capabilities": ["backup-backend"],
+  "settings": {
+    "global": [],
+    "per_app": [
+      {
+        "type": "boolean",
+        "label": "Inject a create failure (testing only)",
+        "env_variable": "FAIL_CREATE",
+        "default": false
+      }
+    ]
+  },
+  "backup_backend": {
+    "version": 1,
+    "image": "runtipi-backup-fixture:1",
+    "commands": {
+      "create": ["python", "/backend.py", "create"],
+      "list": ["python", "/backend.py", "list"],
+      "restore": ["python", "/backend.py", "restore"],
+      "delete": ["python", "/backend.py", "delete"],
+      "prune": ["python", "/backend.py", "prune"]
+    },
+    "environment": {
+      "FAIL_CREATE": {
+        "scope": "per_app",
+        "setting": "FAIL_CREATE"
+      }
+    }
+  }
+}

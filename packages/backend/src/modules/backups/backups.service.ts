@@ -14,9 +14,14 @@ export class BackupsService {
     private backupManager: BackupManager,
   ) {}
 
-  public async getAppBackups(params: { appUrn: AppUrn; page: number; pageSize: number }) {
+  async validateBackend(id: string) {
+    await this.backupManager.validateBackend(id);
+  }
+
+  public async getAppBackups(params: { appUrn: AppUrn; page: number; pageSize: number; backendId?: string }) {
     const { appUrn, page, pageSize } = params;
-    const backups = await this.backupManager.listBackupsByAppId(appUrn);
+    const { data: entries, backend } = await this.backupManager.getBackups(appUrn, params.backendId);
+    const backups = entries.map((entry) => ({ ...entry, backendId: backend.id, backendName: backend.name, download: backend.download }));
 
     backups.sort((a, b) => b.date - a.date);
 
@@ -29,6 +34,7 @@ export class BackupsService {
       total: backups.length,
       currentPage: Math.floor(start / pageSize) + 1,
       lastPage: Math.ceil(backups.length / pageSize),
+      backend,
     };
   }
 

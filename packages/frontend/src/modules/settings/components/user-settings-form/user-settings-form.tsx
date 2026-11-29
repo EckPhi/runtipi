@@ -13,6 +13,8 @@ import { useTranslation } from 'react-i18next';
 import { Tooltip } from 'react-tooltip';
 import validator from 'validator';
 import { type } from 'arktype';
+import { useQuery } from '@tanstack/react-query';
+import { getBackupBackendsOptions } from '@/api-client/@tanstack/react-query.gen';
 import { AdvancedSettingsModal } from '../advanced-settings-modal/advanced-settings-modal';
 import './user-settings-form.css';
 import { Alert, AlertDescription, AlertHeading, AlertIcon } from '@/components/ui/Alert/Alert';
@@ -49,6 +51,7 @@ const settingsSchema = type({
   sslPort: '1 <= number <= 65535?',
   eventsTimeout: 'number.integer >= 1?',
   maxBackups: '0 <= number.integer <= 100?',
+  backupBackend: 'string?',
   persistTraefikConfig: 'boolean?',
   domain: 'string?',
   appDataPath: 'string?',
@@ -72,6 +75,7 @@ export type SettingsFormValues = {
   sslPort?: number;
   eventsTimeout?: number;
   maxBackups?: number;
+  backupBackend?: string;
   persistTraefikConfig?: boolean;
   domain?: string;
   appDataPath?: string;
@@ -94,6 +98,7 @@ export const UserSettingsForm = (props: IProps) => {
   const { onSubmit, initialValues, loading, currentLocale = 'en-US', submitErrors } = props;
   const { t } = useTranslation();
   const advancedSettingsDisclosure = useDisclosure();
+  const { data: backupBackends } = useQuery(getBackupBackendsOptions());
 
   const validateFields = (values: SettingsFormValues) => {
     const errors: { [K in keyof SettingsFormValues]?: string } = {};
@@ -351,6 +356,28 @@ export const UserSettingsForm = (props: IProps) => {
             {t('SETTINGS_GENERAL_DOWNLOAD_CERTIFICATE')}
           </Button>
         </div>
+        <Controller
+          control={control}
+          name="backupBackend"
+          defaultValue="local"
+          render={({ field: { onChange, value } }) => (
+            <Select value={value ?? 'local'} onValueChange={onChange}>
+              <SelectTrigger className="mb-3" name="backupBackend" label={t('BACKUP_BACKEND_DEFAULT')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(backupBackends?.backends ?? [{ id: 'local', name: t('BACKUP_BACKEND_LOCAL') }]).map((backend) => (
+                  <SelectItem key={backend.id} value={backend.id}>
+                    {backend.name}
+                  </SelectItem>
+                ))}
+                {value && value !== 'local' && !backupBackends?.backends.some(({ id }) => id === value) && (
+                  <SelectItem value={value}>{value}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+          )}
+        />
         {initialValues?.advancedSettings && (
           <div>
             <div className="d-flex mb-2">

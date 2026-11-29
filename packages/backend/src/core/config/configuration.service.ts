@@ -9,6 +9,7 @@ import * as Sentry from '@sentry/nestjs';
 import { type } from 'arktype';
 import dotenv from 'dotenv';
 import validator from 'validator';
+import { backupBackendIdSchema } from '@runtipi/common/schemas';
 import { LOG_LEVEL_ENUM, type LogLevel, LoggerService } from '../logger/logger.service';
 
 const envSchema = type({
@@ -49,6 +50,7 @@ const envSchema = type({
   ADVANCED_SETTINGS: 'string',
   THEME_BASE: 'string',
   THEME_COLOR: 'string',
+  BACKUP_BACKEND: backupBackendIdSchema.default('local'),
   MAX_BACKUPS: type('number | string.numeric.parse').default(0),
   SESSION_MAX_AGE_IN_DAYS: type('number.integer | string.integer.parse').to('1 <= number <= 365').default(7),
   // Experimental flags
@@ -166,6 +168,7 @@ export class ConfigurationService {
         advancedSettings: env.ADVANCED_SETTINGS.toLowerCase() === 'true',
         logLevel,
         maxBackups: env.MAX_BACKUPS,
+        backupBackend: env.BACKUP_BACKEND,
         sessionMaxAgeInDays: env.SESSION_MAX_AGE_IN_DAYS,
         themeBase: env.THEME_BASE,
         themeColor: env.THEME_COLOR,

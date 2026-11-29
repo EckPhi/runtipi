@@ -294,3 +294,40 @@ test('cleanup failure is logged without preventing startup', async () => {
 
   expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('backup staging'), expect.any(Error));
 });
+
+test('plugin storage consumes the same snapshot after the running app restarts', async () => {
+  const { manager, docker, archive } = await setup();
+  const backend = {
+    info: { id: 'fixture:store', name: 'Fixture', download: false },
+    create: vi.fn(async (directory: string) => {
+      expect(docker.composeApp).toHaveBeenLastCalledWith(appUrn, 'up --detach --remove-orphans');
+      expect(await fs.promises.readFile(path.join(directory, 'app-data', 'data.txt'), 'utf8')).toBe('consistent snapshot');
+      return { id: 'snapshot1', size: null, date: 123 };
+    }),
+    list: vi.fn(),
+    restore: vi.fn(),
+    delete: vi.fn(),
+    prune: vi.fn(),
+  };
+  // Install a resolver at the boundary without replacing staging or lifecycle behavior.
+  Object.defineProperty(manager, 'backends', {
+    value: { withBackend: async (_urn: AppUrn, _id: string, _local: unknown, task: (selected: typeof backend) => Promise<unknown>) => task(backend) },
+  });
+  await expect(manager.backupApp(appUrn, true)).resolves.toBe('snapshot1');
+  expect(archive.createTarGz).not.toHaveBeenCalled();
+  expect(backend.prune).toHaveBeenCalledWith(0);
+  backend.create.mockRejectedValueOnce(new Error('repository unavailable'));
+  await expect(manager.backupApp(appUrn, true)).rejects.toThrow('repository unavailable');
+  expect(docker.composeApp).toHaveBeenLastCalledWith(appUrn, 'up --detach --remove-orphans');
+});
+
+test('full migration snapshots bypass a configured failing plugin', async () => {
+  const { manager, archive } = await setup();
+  const withBackend = vi.fn(() => {
+    throw new Error('plugin unavailable');
+  });
+  Object.defineProperty(manager, 'backends', { value: { withBackend } });
+  await expect(manager.createBackup(appUrn, false, undefined, { mode: 'full' })).resolves.toMatch(/\.tar\.gz$/);
+  expect(withBackend).not.toHaveBeenCalled();
+  expect(archive.createTarGz).toHaveBeenCalledOnce();
+});

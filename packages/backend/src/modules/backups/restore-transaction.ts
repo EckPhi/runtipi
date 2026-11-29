@@ -7,6 +7,7 @@ import type { AppsRepository } from '@/modules/apps/apps.repository';
 import type { AppUrn } from '@runtipi/common/types';
 import { type } from 'arktype';
 import { Effect } from 'effect';
+import { copyBackupMetadata } from './backup-metadata';
 import { normalizeBackupIncludes } from './backup-policy';
 import { backupStep, requireFilesystemSuccess, runBackupEffect } from './backup-resources';
 
@@ -32,10 +33,10 @@ export class RestoreTransaction {
     private readonly restoreHook?: () => Promise<void>,
   ) {}
 
-  async restore(sources: RestoreSource[], targetState: MigrationLedgerState, runHook = false) {
+  async restore(sources: RestoreSource[], targetState: MigrationLedgerState, runHook = false, preserveMetadata = false) {
     const pending = await this.getPendingHookJournal();
     const previousState = await this.appsRepository.getMigrationState(this.appUrn);
-    const directories = await this.stageRestoredDirectories(sources);
+    const directories = await this.stageRestoredDirectories(sources, preserveMetadata);
 
     try {
       if (pending) {
@@ -247,7 +248,7 @@ export class RestoreTransaction {
     }
   }
 
-  private async stageRestoredDirectories(directories: RestoreSource[]): Promise<RestoreDirectory[]> {
+  private async stageRestoredDirectories(directories: RestoreSource[], preserveMetadata: boolean): Promise<RestoreDirectory[]> {
     const replacements: RestoreDirectory[] = [];
 
     try {
@@ -276,6 +277,7 @@ export class RestoreTransaction {
           if (!copied) {
             throw new Error(directory.error);
           }
+          if (preserveMetadata) await copyBackupMetadata(directory.source, staged);
         }
       }
     } catch (error) {

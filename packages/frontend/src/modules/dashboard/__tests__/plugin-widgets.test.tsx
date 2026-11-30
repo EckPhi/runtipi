@@ -10,6 +10,8 @@ import { formatRelativeTime, formatWidgetValue } from '../helpers/widget-helpers
 import Dashboard from '../pages/dashboard';
 import { getChartPoints } from '../components/widgets/timeseries-widget';
 
+vi.mock('@/context/app-context', () => ({ useAppContext: () => ({ userSettings: { timeZone: 'Asia/Tokyo' } }) }));
+
 const originalConfig = client.getConfig();
 afterEach(() => {
   client.setConfig(originalConfig);
@@ -158,6 +160,17 @@ describe('PluginWidgets', () => {
     expect(within(rows[0] as HTMLElement).getByTitle('Last backup failed')).toBeTruthy();
     expect(rows[1]?.textContent).toContain('Never');
     expect(card.textContent).toContain('and 2 more');
+  });
+
+  it('shows exact backup times in the time zone of the user settings', () => {
+    renderWidgets([backups]);
+
+    const data = DATA[backups.key];
+    const lastBackup = data?.type === 'list' ? data.rows[0]?.values[0]?.value : null;
+    const expected = new Date(lastBackup as number).toLocaleString('en', { timeZone: 'Asia/Tokyo' });
+    const row = screen.getAllByTestId('widget-list-row')[0] as HTMLElement;
+
+    expect(within(row).getByTitle(expected)).toBeTruthy();
   });
 
   it('shows per-app resource usage', () => {

@@ -1,5 +1,6 @@
+import { useDateFormat } from '@/components/date-format/date-format';
 import { useTranslation } from 'react-i18next';
-import { type WidgetData, formatTimestamp, formatWidgetValue, kindLabel } from '../../helpers/widget-helpers';
+import { type WidgetData, formatWidgetValue, kindLabel } from '../../helpers/widget-helpers';
 import { WidgetMessage } from './widget-card';
 
 type Props = { data: Extract<WidgetData, { type: 'timeseries' }> };
@@ -22,6 +23,7 @@ export const getChartPoints = (points: { t: number; value: number }[]) => {
 
 export const TimeseriesWidget = ({ data }: Props) => {
   const { t, i18n } = useTranslation();
+  const formatDate = useDateFormat();
 
   if (data.points.length < 2) {
     return <WidgetMessage>{t('DASHBOARD_WIDGET_TIMESERIES_EMPTY')}</WidgetMessage>;
@@ -50,8 +52,8 @@ export const TimeseriesWidget = ({ data }: Props) => {
       </svg>
       {first && last && (
         <div className="d-flex justify-content-between text-muted small mt-1">
-          <span>{formatTimestamp(first.t, i18n.language)}</span>
-          <span>{formatTimestamp(last.t, i18n.language)}</span>
+          <span>{formatDate(new Date(first.t))}</span>
+          <span>{formatDate(new Date(last.t))}</span>
         </div>
       )}
     </>

@@ -1,6 +1,7 @@
 import clsx from 'clsx';
+import { useDateFormat } from '@/components/date-format/date-format';
 import { useTranslation } from 'react-i18next';
-import { type WidgetData, formatTimestamp, formatWidgetValue, kindLabel } from '../../helpers/widget-helpers';
+import { type WidgetData, formatWidgetValue, kindLabel } from '../../helpers/widget-helpers';
 import { WidgetMessage } from './widget-card';
 
 type Props = { data: Extract<WidgetData, { type: 'list' }> };
@@ -25,6 +26,7 @@ const StatusDot = ({ status }: { status: NonNullable<Row['status']> }) => {
 
 export const ListWidget = ({ data }: Props) => {
   const { t, i18n } = useTranslation();
+  const formatDate = useDateFormat();
 
   if (data.rows.length === 0) {
     return <WidgetMessage>{t('DASHBOARD_WIDGET_EMPTY')}</WidgetMessage>;
@@ -65,7 +67,7 @@ export const ListWidget = ({ data }: Props) => {
                 </td>
                 {data.columns.map((column) => {
                   const value = row.values.find((entry) => entry.kind === column) ?? { kind: column, value: null };
-                  const title = column === 'last_backup' && value.value ? formatTimestamp(value.value, i18n.language) : undefined;
+                  const title = column === 'last_backup' && value.value ? formatDate(new Date(value.value)) : undefined;
 
                   return (
                     <td key={column} className="text-end text-nowrap text-muted" title={title}>

@@ -55,6 +55,3 @@ export const formatWidgetValue = (t: TFunction, locale: string, { kind, value }:
       return new Intl.NumberFormat(locale).format(value);
   }
 };
-
-/** Exact date for tooltips, in the browser's time zone. */
-export const formatTimestamp = (timestamp: number, locale: string) => new Date(timestamp).toLocaleString(locale);

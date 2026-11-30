@@ -12,10 +12,16 @@ const limitRows = (rows: WidgetListRow[], limit: number) => ({ rows: rows.slice(
 
 export const mapResources = (widget: PluginWidget, snapshot: AppResourcesSnapshot): WidgetData => {
   const metric = widget.options.metric ?? 'memory';
-  const totalCpu = round(
-    snapshot.apps.reduce((total, app) => total + app.cpu, 0),
-    2,
-  );
+  const cpuReadings = snapshot.apps.map((app) => app.cpu).filter((cpu) => cpu !== null);
+  // CPU is unknown on the first read after a start: there is no earlier sample to compare with yet.
+  const totalCpu =
+    cpuReadings.length > 0
+      ? round(
+          cpuReadings.reduce((total, cpu) => total + cpu, 0),
+          2,
+        )
+      : null;
+  const valueOf = (app: AppResourcesSnapshot['apps'][number]) => (metric === 'cpu' ? (app.cpu ?? 0) : app.memory);
   const totalMemory = snapshot.apps.reduce((total, app) => total + app.memory, 0);
 
   switch (widget.type) {
@@ -27,7 +33,7 @@ export const mapResources = (widget: PluginWidget, snapshot: AppResourcesSnapsho
       };
     case 'progress':
       if (metric === 'cpu') {
-        return { type: 'progress', percent: Math.min(totalCpu, 100), value: { kind: 'cpu', value: totalCpu }, total: null };
+        return { type: 'progress', percent: Math.min(totalCpu ?? 0, 100), value: { kind: 'cpu', value: totalCpu }, total: null };
       }
 
       return {
@@ -37,10 +43,10 @@ export const mapResources = (widget: PluginWidget, snapshot: AppResourcesSnapsho
         total: { kind: 'memory', value: snapshot.memoryTotal },
       };
     default: {
-      const sorted = [...snapshot.apps].sort((a, b) => b[metric] - a[metric] || a.name.localeCompare(b.name));
-      const max = Math.max(0, ...sorted.map((app) => app[metric]));
+      const sorted = [...snapshot.apps].sort((a, b) => valueOf(b) - valueOf(a) || a.name.localeCompare(b.name));
+      const max = Math.max(0, ...sorted.map(valueOf));
       const rows = sorted.map((app) => {
-        const cpu = { kind: 'cpu' as const, value: round(app.cpu, 2) };
+        const cpu = { kind: 'cpu' as const, value: app.cpu === null ? null : round(app.cpu, 2) };
         const memory = { kind: 'memory' as const, value: app.memory };
 
         return {
@@ -49,7 +55,7 @@ export const mapResources = (widget: PluginWidget, snapshot: AppResourcesSnapsho
           values: metric === 'cpu' ? [cpu, memory] : [memory, cpu],
           status: null,
           error: null,
-          share: share(app[metric], max),
+          share: share(valueOf(app), max),
         };
       });
       const columns: WidgetValueKind[] = metric === 'cpu' ? ['cpu', 'memory'] : ['memory', 'cpu'];

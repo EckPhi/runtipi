@@ -12,8 +12,8 @@ import { InstalledAppsReader } from '../installed-apps.reader';
 export type AppResourceUsage = {
   urn: AppUrn;
   name: string;
-  /** Share of the host's total CPU capacity, 0-100. */
-  cpu: number;
+  /** Share of the host's total CPU capacity, 0-100. `null` until a container has been read twice. */
+  cpu: number | null;
   /** Used memory in bytes, without reclaimable page cache. */
   memory: number;
   containers: number;
@@ -25,7 +25,10 @@ export type AppResourcesSnapshot = {
   memoryTotal: number | null;
 };
 
-type ContainerStats = Pick<Dockerode.ContainerStats, 'cpu_stats' | 'precpu_stats' | 'memory_stats'>;
+type ContainerStats = Pick<Dockerode.ContainerStats, 'cpu_stats' | 'memory_stats'>;
+
+/** Cumulative CPU time of a container and of the host, in nanoseconds. */
+export type CpuSample = { total: number; system: number };
 
 const CACHE_MS = 10_000;
 const COMPOSE_PROJECT_LABEL = 'com.docker.compose.project';
@@ -33,17 +36,24 @@ const COMPOSE_PROJECT_LABEL = 'com.docker.compose.project';
 /** The compose project name Runtipi gives an app, as used by `DockerService.getAppRuntime`. */
 export const getComposeProject = (urn: AppUrn) => urn.replace(':', '_');
 
-/**
- * CPU used between the two samples of a stats response, as a share of the whole host (all cores). `null` when the
- * response has no previous sample to compare with.
- */
-export const getCpuShare = (stats: ContainerStats): number | null => {
-  const cpuDelta = (stats.cpu_stats?.cpu_usage?.total_usage ?? 0) - (stats.precpu_stats?.cpu_usage?.total_usage ?? 0);
-  const systemDelta = (stats.cpu_stats?.system_cpu_usage ?? 0) - (stats.precpu_stats?.system_cpu_usage ?? 0);
+export const getCpuSample = (stats: ContainerStats): CpuSample | null => {
+  const total = stats.cpu_stats?.cpu_usage?.total_usage;
+  const system = stats.cpu_stats?.system_cpu_usage;
 
-  if (!stats.precpu_stats?.system_cpu_usage || systemDelta <= 0 || cpuDelta < 0) {
-    return null;
-  }
+  return Number.isFinite(total) && Number.isFinite(system) && system > 0 ? { total, system } : null;
+};
+
+/**
+ * CPU a container used between two samples, as a share of the whole host (all cores). `null` without an earlier
+ * sample, or when the container restarted in between.
+ */
+export const getCpuShare = (current: CpuSample | null, previous: CpuSample | undefined): number | null => {
+  if (!current || !previous) return null;
+
+  const cpuDelta = current.total - previous.total;
+  const systemDelta = current.system - previous.system;
+
+  if (systemDelta <= 0 || cpuDelta < 0) return null;
 
   return Math.min((cpuDelta / systemDelta) * 100, 100);
 };
@@ -58,10 +68,15 @@ export const getMemoryUsage = (stats: ContainerStats): number | null => {
   return memory.stats ? getUsedCgroupMemory(memory.usage, memory.stats as unknown as Record<string, number>) : memory.usage;
 };
 
-/** Per-app CPU and memory, summed over each app's running containers. */
+/**
+ * Per-app CPU and memory, summed over each app's running containers. Stats are read one-shot, which Docker answers
+ * right away, and CPU is computed against the previous snapshot. Without one-shot Docker waits about a second per
+ * container for a second sample, which made a refresh take many seconds on hosts with many containers.
+ */
 @Injectable()
 export class AppResourcesSource {
   private readonly snapshot: CachedValue<AppResourcesSnapshot>;
+  private cpuSamples = new Map<string, CpuSample>();
 
   constructor(
     @Inject(DOCKERODE) private readonly docker: Dockerode,
@@ -88,7 +103,8 @@ export class AppResourcesSource {
 
     const appsByProject = new Map(apps.map((app) => [getComposeProject(app.urn), app]));
     const usage = new Map<AppUrn, AppResourceUsage>();
-    const limit = pLimit(5);
+    const cpuSamples = new Map<string, CpuSample>();
+    const limit = pLimit(10);
 
     await Promise.all(
       containers.map((container) =>
@@ -98,8 +114,7 @@ export class AppResourcesSource {
 
           let stats: ContainerStats;
           try {
-            // Not one-shot: Docker then waits for a second sample so `precpu_stats` is filled in.
-            stats = await this.docker.getContainer(container.Id).stats({ stream: false });
+            stats = await this.docker.getContainer(container.Id).stats({ stream: false, 'one-shot': true });
           } catch (error) {
             if (!(error instanceof Error && 'statusCode' in error && error.statusCode === 404)) {
               this.logger.debug(`Unable to read stats of container ${container.Id}:`, error);
@@ -107,14 +122,21 @@ export class AppResourcesSource {
             return;
           }
 
-          const entry = usage.get(app.urn) ?? { urn: app.urn, name: app.name, cpu: 0, memory: 0, containers: 0 };
-          entry.cpu += getCpuShare(stats) ?? 0;
+          const sample = getCpuSample(stats);
+          if (sample) cpuSamples.set(container.Id, sample);
+          const cpu = getCpuShare(sample, this.cpuSamples.get(container.Id));
+
+          const entry = usage.get(app.urn) ?? { urn: app.urn, name: app.name, cpu: null, memory: 0, containers: 0 };
+          if (cpu !== null) entry.cpu = (entry.cpu ?? 0) + cpu;
           entry.memory += getMemoryUsage(stats) ?? 0;
           entry.containers += 1;
           usage.set(app.urn, entry);
         }),
       ),
     );
+
+    // Only running containers are kept, so the map does not grow with removed containers.
+    this.cpuSamples = cpuSamples;
 
     return { sampledAt: Date.now(), apps: [...usage.values()], memoryTotal };
   }

@@ -4,7 +4,7 @@ import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { getBackupState } from '../sources/app-backups.source';
 import type { AppBackupsSnapshot } from '../sources/app-backups.source';
-import { getComposeProject, getCpuShare, getMemoryUsage } from '../sources/app-resources.source';
+import { getComposeProject, getCpuSample, getCpuShare, getMemoryUsage } from '../sources/app-resources.source';
 import type { AppResourcesSnapshot } from '../sources/app-resources.source';
 import { summariseStorageSamples } from '../sources/app-storage.source';
 import { mapBackups, mapResources, mapStorage } from '../widget-data.mapper';
@@ -19,17 +19,19 @@ const widget = (input: Omit<PluginWidgetInput, 'id' | 'title'>) => {
 const GiB = 1024 ** 3;
 
 describe('container stats', () => {
-  it('computes the CPU share of the whole host between two samples', () => {
-    const share = getCpuShare({
-      cpu_stats: { cpu_usage: { total_usage: 3_000 }, system_cpu_usage: 20_000 },
-      precpu_stats: { cpu_usage: { total_usage: 1_000 }, system_cpu_usage: 10_000 },
-    } as never);
+  it('computes the CPU share of the whole host between two one-shot samples', () => {
+    const current = getCpuSample({ cpu_stats: { cpu_usage: { total_usage: 3_000 }, system_cpu_usage: 20_000 } } as never);
 
-    expect(share).toBe(20);
+    expect(current).toEqual({ total: 3_000, system: 20_000 });
+    expect(getCpuShare(current, { total: 1_000, system: 10_000 })).toBe(20);
   });
 
-  it('returns null without a previous sample', () => {
-    expect(getCpuShare({ cpu_stats: { cpu_usage: { total_usage: 3_000 }, system_cpu_usage: 20_000 }, precpu_stats: {} } as never)).toBeNull();
+  it('has no CPU share without an earlier sample or after a container restart', () => {
+    const current = { total: 3_000, system: 20_000 };
+
+    expect(getCpuShare(current, undefined)).toBeNull();
+    expect(getCpuShare(current, { total: 9_000, system: 10_000 })).toBeNull();
+    expect(getCpuSample({ cpu_stats: {} } as never)).toBeNull();
   });
 
   it('excludes reclaimable page cache from memory usage', () => {
@@ -84,6 +86,21 @@ describe('mapResources', () => {
     expect(data.columns).toEqual(['cpu', 'memory']);
     expect(data.rows.map((row) => row.name)).toEqual(['Beta', 'Gamma', 'Alpha']);
     expect(data.rows[2]?.values[0]).toEqual({ kind: 'cpu', value: 1.23 });
+  });
+
+  it('shows CPU as unknown before a second read', () => {
+    const fresh = { ...snapshot, apps: snapshot.apps.map((app) => ({ ...app, cpu: null })) };
+    const list = mapResources(widget({ type: 'list', source: 'app-resources', options: { metric: 'cpu' } }), fresh);
+
+    if (list.type !== 'list') throw new Error('expected a list');
+    expect(list.rows.map((row) => row.values[0])).toEqual([
+      { kind: 'cpu', value: null },
+      { kind: 'cpu', value: null },
+      { kind: 'cpu', value: null },
+    ]);
+    expect(mapResources(widget({ type: 'stat', source: 'app-resources', options: { metric: 'cpu' } }), fresh)).toMatchObject({
+      value: { kind: 'cpu', value: null },
+    });
   });
 
   it('shows memory used by apps as a share of host memory', () => {

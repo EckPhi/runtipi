@@ -134,7 +134,9 @@ export const getVisibleAppFields = <T extends AppField>(fields: T[], values: Rec
     const controller = byKey.get(field.visible_when);
     if (!controller) return false;
 
-    const value = values[controller.env_variable] ?? controller.default;
+    // Use the same empty-value defaulting as validatePluginConfig before deciding which fields to validate.
+    const submitted = values[controller.env_variable];
+    const value = isEmpty(submitted) ? controller.default : submitted;
     return value === true && isVisible(controller, new Set([...seen, field.env_variable]));
   };
 

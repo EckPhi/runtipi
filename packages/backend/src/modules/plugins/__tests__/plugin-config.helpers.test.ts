@@ -1,6 +1,6 @@
 import type { FormField } from '@runtipi/common/schemas';
 import { describe, expect, it } from 'vitest';
-import { getVisibleAppFields, validatePluginConfig } from '../plugin-config.helpers';
+import { type PluginConfig, getVisibleAppFields, validateAppPluginConfig, validatePluginConfig } from '../plugin-config.helpers';
 
 const field = (data: Partial<FormField> & Pick<FormField, 'type' | 'env_variable'>): FormField => ({
   label: data.env_variable,
@@ -42,6 +42,28 @@ describe('validatePluginConfig', () => {
 
   it('rejects unknown keys', () => {
     expect(validatePluginConfig([field({ type: 'text', env_variable: 'A' })], { A: 'a', OLD: 'x' }).success).toBe(false);
+  });
+});
+
+describe('validateAppPluginConfig', () => {
+  const fields = [
+    field({ type: 'boolean', env_variable: 'ENABLED', default: true }),
+    { ...field({ type: 'text', env_variable: 'HOSTNAME', required: true }), visible_when: 'ENABLED' },
+  ];
+
+  it.each<PluginConfig>([{}, { ENABLED: '' }])('requires dependent fields when the controller defaults on: %o', (input) => {
+    expect(validateAppPluginConfig(fields, input)).toEqual({ success: false, reason: 'HOSTNAME is required' });
+  });
+
+  it('keeps dependent values when an empty controller defaults on', () => {
+    expect(validateAppPluginConfig(fields, { ENABLED: '', HOSTNAME: 'web' })).toEqual({
+      success: true,
+      config: { ENABLED: true, HOSTNAME: 'web' },
+    });
+  });
+
+  it('still drops dependent values when the controller is explicitly off', () => {
+    expect(validateAppPluginConfig(fields, { ENABLED: false })).toEqual({ success: true, config: { ENABLED: false } });
   });
 });
 

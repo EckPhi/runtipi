@@ -7,6 +7,7 @@ import { Injectable } from '@nestjs/common';
 import type { DynamicComposeSchemaYaml } from '@runtipi/common/schemas';
 import type { AppUrn } from '@runtipi/common/types';
 import { MarketplaceService } from '../marketplace/marketplace.service';
+import { mergeArchitectureOverrides } from '../docker/builders/compose.builder';
 import { PluginsService } from '../plugins/plugins.service';
 import { AppFilesManager } from './app-files-manager';
 import { AppsRepository } from './apps.repository';
@@ -34,7 +35,9 @@ export class AppsService {
       const source = fromInstalled?.content ? fromInstalled : await this.marketplaceService.getSourceDockerComposeYaml(appUrn).catch(() => null);
       const content = source?.content as { services?: unknown } | null | undefined;
 
-      return content?.services && typeof content.services === 'object' ? (content as Pick<DynamicComposeSchemaYaml, 'services'>) : null;
+      return content?.services && typeof content.services === 'object'
+        ? mergeArchitectureOverrides(content as DynamicComposeSchemaYaml, this.config.getConfig().architecture)
+        : null;
     };
 
     try {

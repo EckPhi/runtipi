@@ -33,12 +33,17 @@ export const mapResources = (widget: PluginWidget, snapshot: AppResourcesSnapsho
       };
     case 'progress':
       if (metric === 'cpu') {
-        return { type: 'progress', percent: Math.min(totalCpu ?? 0, 100), value: { kind: 'cpu', value: totalCpu }, total: null };
+        return {
+          type: 'progress',
+          percent: totalCpu === null ? null : Math.min(totalCpu, 100),
+          value: { kind: 'cpu', value: totalCpu },
+          total: null,
+        };
       }
 
       return {
         type: 'progress',
-        percent: snapshot.memoryTotal ? Math.min(round((totalMemory / snapshot.memoryTotal) * 100), 100) : 0,
+        percent: snapshot.memoryTotal ? Math.min(round((totalMemory / snapshot.memoryTotal) * 100), 100) : null,
         value: { kind: 'memory', value: totalMemory },
         total: { kind: 'memory', value: snapshot.memoryTotal },
       };

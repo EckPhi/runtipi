@@ -112,6 +112,19 @@ describe('mapResources', () => {
     });
   });
 
+  it('has no progress percent when host memory or CPU is unknown', () => {
+    expect(mapResources(widget({ type: 'progress', source: 'app-resources' }), { ...snapshot, memoryTotal: null })).toMatchObject({
+      percent: null,
+      value: { kind: 'memory', value: 6 * GiB },
+    });
+
+    const fresh = { ...snapshot, apps: snapshot.apps.map((app) => ({ ...app, cpu: null })) };
+    expect(mapResources(widget({ type: 'progress', source: 'app-resources', options: { metric: 'cpu' } }), fresh)).toMatchObject({
+      percent: null,
+      value: { kind: 'cpu', value: null },
+    });
+  });
+
   it('sums the metric in a stat with the number of running apps', () => {
     expect(mapResources(widget({ type: 'stat', source: 'app-resources', options: { metric: 'cpu' } }), snapshot)).toEqual({
       type: 'stat',

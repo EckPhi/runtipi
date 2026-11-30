@@ -23,7 +23,8 @@ const statDataSchema = type({
 
 const progressDataSchema = type({
   type: "'progress'",
-  percent: 'number',
+  /** 0-100, `null` when the value or the total is unknown. */
+  percent: type('number').or('null'),
   value: widgetValueSchema,
   total: widgetValueSchema.or('null'),
 });

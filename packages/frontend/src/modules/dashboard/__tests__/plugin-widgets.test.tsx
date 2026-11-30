@@ -197,6 +197,15 @@ describe('PluginWidgets', () => {
     expect(screen.getByTestId(`dashboard-widget-${growth.key}`).textContent).toContain('+2 GB');
   });
 
+  it('shows an unknown progress as a dash instead of 0%', () => {
+    DATA[memory.key] = { type: 'progress', percent: null, value: { kind: 'memory', value: 3 * GiB }, total: { kind: 'memory', value: null } };
+    renderWidgets([memory]);
+
+    expect(screen.getByTestId('widget-progress-value').textContent).toBe('—');
+    expect((screen.getByTestId('widget-progress-bar') as HTMLElement).style.width).toBe('0%');
+    DATA[memory.key] = { type: 'progress', percent: 37.5, value: { kind: 'memory', value: 3 * GiB }, total: { kind: 'memory', value: 8 * GiB } };
+  });
+
   it('says when a sampled source has no data yet', () => {
     renderWidgets([storage]);
 

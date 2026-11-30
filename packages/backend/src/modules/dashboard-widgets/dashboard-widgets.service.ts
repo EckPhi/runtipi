@@ -70,11 +70,15 @@ export class DashboardWidgetsService {
   }
 
   /**
-   * Replace the list of widgets the user has hidden. Keys of widgets that are not installed right now are kept, so a
-   * widget stays hidden when its plugin is disabled and enabled again.
+   * Set which of the installed widgets the user has hidden. Clients only know the widgets installed right now, so the
+   * stored keys of other widgets are kept: a widget stays hidden when its plugin is disabled and enabled again.
    */
   public async setHiddenWidgets(userId: number, hidden: string[]) {
-    const keys = [...new Set(hidden.filter((key) => key.length > 0 && key.length <= 300))].slice(0, MAX_HIDDEN_WIDGETS);
+    const [widgets, stored] = await Promise.all([this.registry.getWidgets(), this.repository.getHiddenWidgets(userId)]);
+    const installed = new Set(widgets.map((widget) => widget.key));
+    const requested = hidden.filter((key) => key.length > 0 && key.length <= 300);
+    const keys = [...new Set([...requested, ...stored.filter((key) => !installed.has(key))])].slice(0, MAX_HIDDEN_WIDGETS);
+
     await this.repository.setHiddenWidgets(userId, keys);
   }
 }

@@ -154,6 +154,16 @@ describe('DashboardWidgetsService', () => {
 
     expect(repository.hidden.get(1)).toEqual(['a/b', 'c/d']);
   });
+
+  it('keeps hidden widgets of disabled plugins when installed widgets are toggled', async () => {
+    const { service, repository } = setup();
+    await repository.setHiddenWidgets(1, ['insights:store/storage', 'disabled:store/widget']);
+
+    // The client only knows installed widgets: it shows storage again and hides backups.
+    await service.setHiddenWidgets(1, ['insights:store/backups']);
+
+    expect(repository.hidden.get(1)).toEqual(['insights:store/backups', 'disabled:store/widget']);
+  });
 });
 
 describe('AppStorageSource', () => {

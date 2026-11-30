@@ -30,34 +30,46 @@ export class BackupAppHandler implements ILifecycleHandler {
 
     const backendId = String(app.config.backupBackend || this.config.get('userSettings')?.backupBackend || 'local');
     const selection = this.backups ? await this.backups.reserveBackend(appUrn, backendId) : { backendId, reservationId: undefined };
-    const request: HandlerResult = this.jobs.submit(appUrn, 'backup', async (context) => {
-      await this.statusManager.transitionTo(app.id, appUrn, 'backing_up');
+    // The reservation holds a copy of the backend secrets: release it whenever the
+    // command does not consume it (rejected submit, failure before the command).
+    let request: HandlerResult;
+    try {
+      request = this.jobs.submit(appUrn, 'backup', async (context) => {
+        try {
+          await this.statusManager.transitionTo(app.id, appUrn, 'backing_up');
 
-      const result = await this.commandFactory.execute(
-        {
-          command: 'backup',
-          appUrn,
-          requestId: request.requestId,
-          form: app.config,
-          backendId: selection.backendId,
-          ...(selection.reservationId ? { backendReservation: selection.reservationId } : {}),
-          wasRunningBeforeBackup: app.status === 'running',
-        },
-        context,
-      );
+          const result = await this.commandFactory.execute(
+            {
+              command: 'backup',
+              appUrn,
+              requestId: request.requestId,
+              form: app.config,
+              backendId: selection.backendId,
+              ...(selection.reservationId ? { backendReservation: selection.reservationId } : {}),
+              wasRunningBeforeBackup: app.status === 'running',
+            },
+            context,
+          );
 
-      const status = 'rollbackSucceeded' in result && result.rollbackSucceeded === false ? 'stopped' : app.status;
+          const status = 'rollbackSucceeded' in result && result.rollbackSucceeded === false ? 'stopped' : app.status;
 
-      if (result.success) {
-        await this.statusManager.emitSuccess({ appId: app.id, appUrn, event: 'backup_success', status });
-      } else if (context.signal.aborted && 'rollbackSucceeded' in result && result.rollbackSucceeded === true) {
-        await this.statusManager.transitionTo(app.id, appUrn, status);
-      } else {
-        await this.statusManager.emitError({ appId: app.id, appUrn, event: 'backup_error', status, error: result.message });
-      }
+          if (result.success) {
+            await this.statusManager.emitSuccess({ appId: app.id, appUrn, event: 'backup_success', status });
+          } else if (context.signal.aborted && 'rollbackSucceeded' in result && result.rollbackSucceeded === true) {
+            await this.statusManager.transitionTo(app.id, appUrn, status);
+          } else {
+            await this.statusManager.emitError({ appId: app.id, appUrn, event: 'backup_error', status, error: result.message });
+          }
 
-      return result;
-    });
+          return result;
+        } finally {
+          this.backups?.releaseBackendReservation(selection.reservationId);
+        }
+      });
+    } catch (error) {
+      this.backups?.releaseBackendReservation(selection.reservationId);
+      throw error;
+    }
 
     return request;
   }

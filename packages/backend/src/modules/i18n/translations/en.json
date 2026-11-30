@@ -786,9 +786,12 @@
   "BACKUP_BACKEND_SAVE": "Save backend",
   "BACKUP_BACKEND_SAVED": "Backup settings saved",
   "BACKUP_BACKEND_SAVE_ERROR": "Could not save backup settings. Check the backend and its required settings.",
-  "BACKUP_BACKEND_HELP": "Applies to the next backup. Existing backups stay in their original backend. Select Local archive to access uploaded and older local backups.",
+  "BACKUP_BACKEND_HELP": "Applies to the next backup. Existing backups stay in their original backend. Use Show local archives in the list to access uploaded and older local backups.",
   "BACKUP_BACKEND_UNAVAILABLE": "{{name}} is unavailable. Enable or reinstall the plugin, or select another backend.",
   "BACKUP_BACKEND_ACTIVE": "Active backend: {{name}}",
+  "BACKUP_BACKEND_VIEWING_LOCAL": "Showing local archives",
+  "BACKUP_BACKEND_SHOW_LOCAL": "Show local archives",
+  "BACKUP_BACKEND_SHOW_ACTIVE": "Back to active backend",
   "BACKUP_BACKEND_LIST_ERROR": "Could not list backups. Check the selected backend and its configuration.",
   "BACKUP_BACKEND_SETTINGS_ERROR": "Could not load backup settings.",
   "BACKUP_SIZE_UNKNOWN": "Unavailable"

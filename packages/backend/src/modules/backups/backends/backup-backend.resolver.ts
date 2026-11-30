@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigurationService } from '@/core/config/configuration.service';
 import { AppsRepository } from '@/modules/apps/apps.repository';
@@ -78,7 +79,8 @@ export class BackupBackendResolver {
     return path.join(this.runner.root, '.repositories', key(id), key(appUrn));
   }
 
-  async deletionBackends(appUrn: AppUrn) {
+  // Backend hashes (directory names) that hold a non-empty repository for this app.
+  async repositoryCandidates(appUrn: AppUrn) {
     const root = path.join(this.runner.root, '.repositories');
     const directories = await fs.promises.readdir(root).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return [];
@@ -94,30 +96,22 @@ export class BackupBackendResolver {
       });
       if (contents.length) candidates.push(directory);
     }
-    if (!candidates.length) return ['local'];
-    const ids = new Map((await this.available()).filter(({ id }) => id !== 'local').map(({ id }) => [key(id), id]));
-    return [
-      'local',
-      ...candidates.map((candidate) => {
-        const id = ids.get(candidate);
-        if (!id)
-          throw new BadRequestException(
-            'Backups exist in an unavailable plugin repository. Reinstall/enable that plugin before removing its backups.',
-          );
-        return id;
-      }),
-    ];
+    return candidates;
   }
 
   async deleteRepositories(appUrn: AppUrn) {
-    const ids = (await this.deletionBackends(appUrn)).filter((id) => id !== 'local');
-    if (ids.length) await this.runner.prepare();
-    for (const id of ids) {
-      const release = await this.mutex.acquire(`plugin:${id}`);
+    const candidates = await this.repositoryCandidates(appUrn);
+    if (candidates.length) await this.runner.prepare();
+    const appKey = key(appUrn);
+    // Removal is a local directory delete, so it does not need the plugin to be
+    // installed: repositories of removed or disabled backends are retired too.
+    for (const backendKey of candidates) {
+      const release = await this.acquire(this.repositoryLock(backendKey, appKey));
       try {
+        // A container quarantined after a failed cleanup may still write here;
+        // reconcile again once no other command holds this repository.
         await this.runner.prepare();
-        await this.installed(id);
-        const repository = this.repository(id, appUrn);
+        const repository = path.join(this.runner.root, '.repositories', backendKey, appKey);
         await ensureBackupDirectory(this.runner.root, repository);
         // Explicit remove-all also retires incremental blobs, indexes, and lock files.
         await fs.promises.rm(repository, { recursive: true, force: true });
@@ -163,7 +157,10 @@ export class BackupBackendResolver {
     const global = validatePluginConfig(manifest.settings.global, row.globalConfig);
     const perApp = validatePluginConfig(manifest.settings.per_app, perAppInput);
     if (!global.success || !perApp.success) throw new BadRequestException(`Backup backend ${id} has invalid settings`);
-    if (Object.keys(perApp.config).length) await this.retainedConfig?.save(id, perApp.config, appUrn);
+    // Retain per-app keys outside the app row (they must survive an uninstall that
+    // keeps backups), but only write when they changed: this runs on every list.
+    if (Object.keys(perApp.config).length && !isDeepStrictEqual(await this.retainedAppSettings(appUrn, id), perApp.config))
+      await this.retainedConfig?.save(id, perApp.config, appUrn);
     const definition = manifest.backup_backend!;
     const environment: Record<string, string> = {
       RUNTIPI_APP_URN: appUrn,
@@ -185,16 +182,13 @@ export class BackupBackendResolver {
   async reserve(appUrn: AppUrn, backendId?: string) {
     const id = backupBackendIdSchema.assert(backendId ?? (await this.selectedId(appUrn)));
     if (id === 'local') return { backendId: id, reservationId: undefined };
-    const release = await this.mutex.acquire(`plugin:${id}`);
-    try {
+    return this.withPluginLock(id, async () => {
       for (const [token, reservation] of this.reservations) if (reservation.expires < Date.now()) this.reservations.delete(token);
       const selection = await this.snapshot(appUrn, id);
       const reservationId = randomUUID();
       this.reservations.set(reservationId, { selection, expires: Date.now() + 60 * 60 * 1000 });
       return { backendId: id, reservationId };
-    } finally {
-      release();
-    }
+    });
   }
 
   assertReservation(appUrn: AppUrn, id: string, token: string) {
@@ -208,9 +202,27 @@ export class BackupBackendResolver {
     if (id) this.reservations.delete(id);
   }
 
-  private async acquire(id: string, signal?: AbortSignal) {
+  // Short lock: plugin settings are read consistently with PluginsService writes,
+  // which take the same key. Never held across a backup or backend command.
+  private async withPluginLock<T>(id: string, task: () => Promise<T>, signal?: AbortSignal) {
+    const release = await this.acquire(`plugin:${id}`, signal);
+    try {
+      return await task();
+    } finally {
+      release();
+    }
+  }
+
+  // Repository lock: serializes backend commands on one (plugin, app) repository
+  // only. Keyed by the repository hashes so orphaned repositories can be locked
+  // without the plugin installed.
+  private repositoryLock(backendKey: string, appKey: string) {
+    return `backup-repository:${backendKey}:${appKey}`;
+  }
+
+  private async acquire(lock: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
-    const waiting = this.mutex.acquire(`plugin:${id}`);
+    const waiting = this.mutex.acquire(lock);
     try {
       return await bounded(waiting, signal, 60 * 60 * 1000);
     } catch (error) {
@@ -229,7 +241,6 @@ export class BackupBackendResolver {
   ): Promise<T> {
     const selected = backupBackendIdSchema.assert(id ?? (await this.selectedId(appUrn)));
     if (selected === 'local') return task(local);
-    const release = await this.acquire(selected, signal);
     try {
       const reservation = reservationId ? this.reservations.get(reservationId) : undefined;
       if (
@@ -238,8 +249,9 @@ export class BackupBackendResolver {
       ) {
         throw new BadRequestException('Queued backup backend reservation expired. Submit the operation again.');
       }
-      const selection = reservation?.selection ?? (await this.snapshot(appUrn, selected));
+      const selection = reservation?.selection ?? (await this.withPluginLock(selected, () => this.snapshot(appUrn, selected), signal));
       await this.runner.prepare(signal);
+      const lock = this.repositoryLock(key(selected), key(appUrn));
       return await task(
         new PluginBackupBackend(
           { id: selected, name: selection.name, download: false },
@@ -247,11 +259,18 @@ export class BackupBackendResolver {
           this.repository(selected, appUrn),
           selection.environment,
           this.runner,
+          async (operation, operationSignal) => {
+            const release = await this.acquire(lock, operationSignal);
+            try {
+              return await operation();
+            } finally {
+              release();
+            }
+          },
         ),
       );
     } finally {
       this.releaseReservation(reservationId);
-      release();
     }
   }
 }

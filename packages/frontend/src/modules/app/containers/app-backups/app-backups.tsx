@@ -32,6 +32,8 @@ export const AppBackups = ({ info, status }: Props) => {
   const { t } = useTranslation();
   const [page, setPage] = React.useState(1);
   const [selectedBackup, setSelectedBackup] = React.useState<AppBackup | null>(null);
+  // Archives made before switching to a plugin backend (and uploads) stay local.
+  const [viewLocal, setViewLocal] = React.useState(false);
 
   const backupModalDisclosure = useDisclosure();
   const restoreModalDisclosure = useDisclosure();
@@ -39,7 +41,7 @@ export const AppBackups = ({ info, status }: Props) => {
   const uploadModalDisclosure = useDisclosure();
 
   const { data, error, isPending } = useQuery({
-    ...getAppBackupsOptions({ path: { urn: info.urn }, query: { page, pageSize: 5 } }),
+    ...getAppBackupsOptions({ path: { urn: info.urn }, query: { page, pageSize: 5, ...(viewLocal ? { backendId: 'local' } : {}) } }),
   });
 
   const backupApp = useMutation({
@@ -131,8 +133,31 @@ export const AppBackups = ({ info, status }: Props) => {
           </Button>
         </div>
       </div>
-      <BackupBackendSettings appUrn={info.urn} disabled={disableActions} onChanged={() => setPage(1)} />
-      {data && <p className="px-4 pt-3 text-muted">{t('BACKUP_BACKEND_ACTIVE', { name: data.backend.name })}</p>}
+      <BackupBackendSettings
+        appUrn={info.urn}
+        disabled={disableActions}
+        onChanged={() => {
+          setViewLocal(false);
+          setPage(1);
+        }}
+      />
+      <div className="d-flex align-items-center justify-content-between px-4 pt-3 gap-2">
+        {data && (
+          <p className="text-muted mb-0">{t(viewLocal ? 'BACKUP_BACKEND_VIEWING_LOCAL' : 'BACKUP_BACKEND_ACTIVE', { name: data.backend.name })}</p>
+        )}
+        {(viewLocal || (data && data.backend.id !== 'local')) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setViewLocal(!viewLocal);
+              setPage(1);
+            }}
+          >
+            {t(viewLocal ? 'BACKUP_BACKEND_SHOW_ACTIVE' : 'BACKUP_BACKEND_SHOW_LOCAL')}
+          </Button>
+        )}
+      </div>
       {error && (
         <p role="alert" className="p-4 text-danger">
           {t('BACKUP_BACKEND_LIST_ERROR')}

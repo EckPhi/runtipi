@@ -5,6 +5,8 @@ import { inventoryBackupTree, type BackupBackend, type BackupBackendInfo } from 
 import type { PluginContainerRunner, BackendOperation } from './plugin-container.runner';
 import { parseBackendEntry, parseBackendList } from './plugin-backend.protocol';
 
+export type RepositoryLock = <T>(operation: () => Promise<T>, signal?: AbortSignal) => Promise<T>;
+
 export class PluginBackupBackend implements BackupBackend {
   constructor(
     readonly info: BackupBackendInfo,
@@ -12,10 +14,14 @@ export class PluginBackupBackend implements BackupBackend {
     private readonly repository: string,
     private readonly environment: Record<string, string>,
     private readonly runner: PluginContainerRunner,
+    private readonly lock: RepositoryLock = (operation) => operation(),
   ) {}
 
   private run(operation: BackendOperation, extra: Record<string, string> = {}, directory?: string, context?: AppJobContext) {
-    return this.runner.run(this.definition, operation, this.repository, { ...this.environment, ...extra }, directory, context?.signal);
+    return this.lock(
+      () => this.runner.run(this.definition, operation, this.repository, { ...this.environment, ...extra }, directory, context?.signal),
+      context?.signal,
+    );
   }
   async create(directory: string, context?: AppJobContext) {
     context?.progress('saving');

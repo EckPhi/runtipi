@@ -26,6 +26,8 @@ const StatusDot = ({ status }: { status: NonNullable<Row['status']> }) => {
 
 export const ListWidget = ({ data }: Props) => {
   const { t, i18n } = useTranslation();
+  // Errors raised as a TranslatableError arrive as a key and its parameters. Others are plain text.
+  const errorText = (row: Row) => (row.error && row.errorParams && i18n.exists(row.error) ? t(row.error, row.errorParams) : (row.error ?? undefined));
   const formatDate = useDateFormat();
 
   if (data.rows.length === 0) {
@@ -55,8 +57,8 @@ export const ListWidget = ({ data }: Props) => {
                     <span className="text-truncate">{row.name}</span>
                   </div>
                   {row.error && (
-                    <div className="small text-danger text-truncate" title={row.error}>
-                      {row.error}
+                    <div className="small text-danger text-truncate" title={errorText(row)}>
+                      {errorText(row)}
                     </div>
                   )}
                   {row.share !== null && (

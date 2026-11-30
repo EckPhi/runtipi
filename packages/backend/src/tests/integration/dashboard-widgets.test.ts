@@ -28,9 +28,13 @@ afterAll(async () => {
 });
 
 test('records backup outcomes per app, keeping the last error after a success', async () => {
-  await apps.recordBackupResult(appUrn, { success: false, error: 'disk full' });
+  await apps.recordBackupResult(appUrn, { success: false, error: 'APP_ERROR_APP_NOT_FOUND', errorParams: { id: appUrn } });
   let [status] = await apps.getBackupStatuses();
-  expect(status).toMatchObject({ appId, lastError: 'disk full', lastSuccessAt: null });
+  expect(status).toMatchObject({ appId, lastError: 'APP_ERROR_APP_NOT_FOUND', lastErrorParams: { id: appUrn }, lastSuccessAt: null });
+
+  await apps.recordBackupResult(appUrn, { success: false, error: 'disk full' });
+  [status] = await apps.getBackupStatuses();
+  expect(status).toMatchObject({ appId, lastError: 'disk full', lastErrorParams: null, lastSuccessAt: null });
   expect(status?.lastErrorAt).toBeGreaterThan(0);
 
   await apps.recordBackupResult(appUrn, { success: true });

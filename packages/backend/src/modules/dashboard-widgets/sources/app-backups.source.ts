@@ -17,6 +17,8 @@ export type AppBackupStatus = {
   /** Time of the newest backup, in milliseconds. */
   lastBackupAt: number | null;
   lastError: string | null;
+  /** Set when `lastError` is a translation key. */
+  lastErrorParams: Record<string, string> | null;
   lastErrorAt: number | null;
   status: AppBackupState;
 };
@@ -74,6 +76,7 @@ export class AppBackupsSource {
             size: files.reduce((total, file) => total + file.size, 0),
             lastBackupAt,
             lastError: status?.lastError ?? null,
+            lastErrorParams: status?.lastErrorParams ?? null,
             lastErrorAt,
             status: getBackupState({ count: files.length, lastBackupAt, lastSuccessAt, lastErrorAt }),
           };

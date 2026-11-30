@@ -133,7 +133,9 @@ export const appBackupStatus = pgTable('app_backup_status', {
     .references(() => app.id, { onDelete: 'cascade' }),
   lastSuccessAt: integer('last_success_at'),
   lastErrorAt: integer('last_error_at'),
+  /** The error message, or a translation key when `lastErrorParams` is set. */
   lastError: text('last_error'),
+  lastErrorParams: jsonb('last_error_params').$type<Record<string, string>>(),
 });
 
 /** Periodic samples of the size of an app's app-data folder, used to show storage growth. */

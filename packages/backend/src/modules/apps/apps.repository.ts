@@ -320,12 +320,17 @@ export class AppsRepository {
    * Record the outcome of a backup. A success keeps the last error so the dashboard can still show when it happened,
    * but the error stops being the latest outcome.
    */
-  public async recordBackupResult(appUrn: AppUrn, result: { success: true } | { success: false; error: string }) {
+  public async recordBackupResult(
+    appUrn: AppUrn,
+    result: { success: true } | { success: false; error: string; errorParams?: Record<string, string> | null },
+  ) {
     const existing = await this.getAppByUrn(appUrn);
     if (!existing) return;
 
     const now = Math.floor(Date.now() / 1000);
-    const values = result.success ? { lastSuccessAt: now } : { lastErrorAt: now, lastError: result.error.slice(0, 2000) };
+    const values = result.success
+      ? { lastSuccessAt: now }
+      : { lastErrorAt: now, lastError: result.error.slice(0, 2000), lastErrorParams: result.errorParams ?? null };
 
     await this.db
       .insert(appBackupStatus)

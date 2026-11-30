@@ -1,4 +1,5 @@
 import { mockPlatform } from '@/tests/helpers/mock-platform';
+import { TranslatableError } from '@/common/error/translatable-error';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ArchiveService } from '@/core/archive/archive.service';
@@ -93,7 +94,15 @@ test('records the outcome of each backup for the dashboard', async () => {
 
   archive.createTarGz.mockRejectedValueOnce(new Error('No space left on device'));
   await expect(manager.backupApp(appUrn, false)).rejects.toThrow('No space left on device');
-  expect(apps.recordBackupResult).toHaveBeenLastCalledWith(appUrn, { success: false, error: 'No space left on device' });
+  expect(apps.recordBackupResult).toHaveBeenLastCalledWith(appUrn, { success: false, error: 'No space left on device', errorParams: null });
+
+  archive.createTarGz.mockRejectedValueOnce(new TranslatableError('APP_ERROR_APP_NOT_FOUND', { id: appUrn, other: undefined }));
+  await expect(manager.backupApp(appUrn, false)).rejects.toThrow();
+  expect(apps.recordBackupResult).toHaveBeenLastCalledWith(appUrn, {
+    success: false,
+    error: 'APP_ERROR_APP_NOT_FOUND',
+    errorParams: { id: appUrn },
+  });
 });
 
 test('still completes a backup when its status cannot be recorded', async () => {

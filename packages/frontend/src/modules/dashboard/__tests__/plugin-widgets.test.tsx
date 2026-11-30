@@ -50,6 +50,7 @@ const DATA: Record<string, WidgetData | null> = {
         name: 'Nextcloud',
         status: 'error',
         error: 'No space left on device',
+        errorParams: null,
         share: null,
         values: [
           { kind: 'last_backup', value: now - 3 * 24 * 60 * 60 * 1000 },
@@ -62,6 +63,7 @@ const DATA: Record<string, WidgetData | null> = {
         name: 'Vaultwarden',
         status: 'none',
         error: null,
+        errorParams: null,
         share: null,
         values: [
           { kind: 'last_backup', value: null },
@@ -81,6 +83,7 @@ const DATA: Record<string, WidgetData | null> = {
         name: 'Immich',
         status: null,
         error: null,
+        errorParams: null,
         share: 100,
         values: [
           { kind: 'memory', value: 1.5 * GiB },
@@ -171,6 +174,18 @@ describe('PluginWidgets', () => {
     const row = screen.getAllByTestId('widget-list-row')[0] as HTMLElement;
 
     expect(within(row).getByTitle(expected)).toBeTruthy();
+  });
+
+  it('translates backup errors recorded as a translation key', () => {
+    const data = DATA[backups.key];
+    if (data?.type !== 'list' || !data.rows[0]) throw new Error('expected a list');
+    const original = data.rows[0];
+    data.rows[0] = { ...original, error: 'APP_ERROR_APP_NOT_FOUND', errorParams: { id: 'nextcloud:store' } };
+
+    renderWidgets([backups]);
+    data.rows[0] = original;
+
+    expect(screen.getAllByTestId('widget-list-row')[0]?.textContent).toContain('App nextcloud:store not found');
   });
 
   it('shows per-app resource usage', () => {

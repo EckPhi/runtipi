@@ -60,6 +60,7 @@ export const mapResources = (widget: PluginWidget, snapshot: AppResourcesSnapsho
           values: metric === 'cpu' ? [cpu, memory] : [memory, cpu],
           status: null,
           error: null,
+          errorParams: null,
           share: share(valueOf(app), max),
         };
       });
@@ -98,6 +99,7 @@ export const mapBackups = (widget: PluginWidget, snapshot: AppBackupsSnapshot): 
     ],
     status: app.status,
     error: app.status === 'error' ? app.lastError : null,
+    errorParams: app.status === 'error' ? app.lastErrorParams : null,
     share: null,
   }));
 
@@ -129,6 +131,7 @@ export const mapStorage = (widget: PluginWidget, snapshot: AppStorageSnapshot): 
         ],
         status: null,
         error: null,
+        errorParams: null,
         share: share(app.bytes, max),
       }));
 

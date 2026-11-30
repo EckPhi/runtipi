@@ -145,16 +145,47 @@ describe('backups', () => {
   const snapshot: AppBackupsSnapshot = {
     sampledAt: 1,
     apps: [
-      { urn: 'ok:s' as AppUrn, name: 'Healthy', count: 3, size: 300, lastBackupAt: 5_000, lastError: null, lastErrorAt: null, status: 'ok' },
-      { urn: 'old:s' as AppUrn, name: 'Stale', count: 1, size: 100, lastBackupAt: 1_000, lastError: null, lastErrorAt: null, status: 'ok' },
-      { urn: 'new:s' as AppUrn, name: 'Never', count: 0, size: 0, lastBackupAt: null, lastError: null, lastErrorAt: null, status: 'none' },
+      {
+        urn: 'ok:s' as AppUrn,
+        name: 'Healthy',
+        count: 3,
+        size: 300,
+        lastBackupAt: 5_000,
+        lastError: null,
+        lastErrorParams: null,
+        lastErrorAt: null,
+        status: 'ok',
+      },
+      {
+        urn: 'old:s' as AppUrn,
+        name: 'Stale',
+        count: 1,
+        size: 100,
+        lastBackupAt: 1_000,
+        lastError: null,
+        lastErrorParams: null,
+        lastErrorAt: null,
+        status: 'ok',
+      },
+      {
+        urn: 'new:s' as AppUrn,
+        name: 'Never',
+        count: 0,
+        size: 0,
+        lastBackupAt: null,
+        lastError: null,
+        lastErrorParams: null,
+        lastErrorAt: null,
+        status: 'none',
+      },
       {
         urn: 'bad:s' as AppUrn,
         name: 'Broken',
         count: 1,
         size: 50,
         lastBackupAt: 2_000,
-        lastError: 'disk full',
+        lastError: 'BACKUP_ERROR_DISK_FULL',
+        lastErrorParams: { id: 'bad:s' },
         lastErrorAt: 9_000,
         status: 'error',
       },
@@ -166,11 +197,11 @@ describe('backups', () => {
 
     if (data.type !== 'list') throw new Error('expected a list');
     expect(data.columns).toEqual(['last_backup', 'backup_count', 'backup_size']);
-    expect(data.rows.map((row) => [row.name, row.status, row.error])).toEqual([
-      ['Broken', 'error', 'disk full'],
-      ['Never', 'none', null],
-      ['Stale', 'ok', null],
-      ['Healthy', 'ok', null],
+    expect(data.rows.map((row) => [row.name, row.status, row.error, row.errorParams])).toEqual([
+      ['Broken', 'error', 'BACKUP_ERROR_DISK_FULL', { id: 'bad:s' }],
+      ['Never', 'none', null, null],
+      ['Stale', 'ok', null, null],
+      ['Healthy', 'ok', null, null],
     ]);
     expect(data.rows[3]?.values).toEqual([
       { kind: 'last_backup', value: 5_000 },

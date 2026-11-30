@@ -34,7 +34,9 @@ const listRowSchema = type({
   name: 'string',
   values: widgetValueSchema.array(),
   status: type("'ok' | 'error' | 'none'").or('null'),
+  /** The error text, or a translation key when `errorParams` is set. */
   error: type('string').or('null'),
+  errorParams: type({ '[string]': 'string' }).or('null'),
   /** Size of the row relative to the largest row (0-100), drawn as a bar. */
   share: type('number').or('null'),
 });

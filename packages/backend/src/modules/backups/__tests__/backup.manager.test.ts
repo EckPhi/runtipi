@@ -331,3 +331,17 @@ test('full migration snapshots bypass a configured failing plugin', async () => 
   expect(withBackend).not.toHaveBeenCalled();
   expect(archive.createTarGz).toHaveBeenCalledOnce();
 });
+
+test('app settings validation leaves per-app plugin settings to the plugins service', async () => {
+  const { manager, apps } = await setup();
+  apps.getAppByUrn.mockResolvedValue(fromPartial({ config: { backupBackend: 'restic:store', plugins: { 'restic:store': { KEY: 'a' } } } }));
+  const validateSettings = vi.fn();
+  const available = vi.fn(async () => [{ id: 'local', name: 'Local archive', download: true, fields: [] }]);
+  Object.defineProperty(manager, 'backends', { value: { validateSettings, available } });
+  // A compose plugin (e.g. Tailscale) shares app.config.plugins with backup backends.
+  const form = { backupBackend: 'restic:store', plugins: { 'tailscale:store': { ENABLED: true } } };
+  await expect(manager.validateAppBackupConfig(appUrn, form)).resolves.toBeUndefined();
+  expect(validateSettings).not.toHaveBeenCalled();
+  expect(form.plugins).toEqual({ 'tailscale:store': { ENABLED: true } });
+  await expect(manager.validateAppBackupConfig(appUrn, { backupBackend: 'missing:store' })).rejects.toThrow('unavailable');
+});

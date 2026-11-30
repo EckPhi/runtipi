@@ -552,6 +552,23 @@ export type SearchPluginsDto = {
             description: string;
             title?: string;
         };
+        backup_backend?: {
+            commands: {
+                create: Array<string>;
+                delete: Array<string>;
+                list: Array<string>;
+                prune: Array<string>;
+                restore: Array<string>;
+            };
+            environment: {
+                [key: string]: {
+                    scope: 'global' | 'per_app';
+                    setting: string;
+                };
+            };
+            image: string;
+            version: 1;
+        };
         min_tipi_version?: string;
         website?: string;
     }>;
@@ -637,6 +654,23 @@ export type PluginDetailsDto = {
             description: string;
             title?: string;
         };
+        backup_backend?: {
+            commands: {
+                create: Array<string>;
+                delete: Array<string>;
+                list: Array<string>;
+                prune: Array<string>;
+                restore: Array<string>;
+            };
+            environment: {
+                [key: string]: {
+                    scope: 'global' | 'per_app';
+                    setting: string;
+                };
+            };
+            image: string;
+            version: 1;
+        };
         min_tipi_version?: string;
         website?: string;
     };
@@ -718,6 +752,23 @@ export type PluginDetailsDto = {
                 }>;
                 description: string;
                 title?: string;
+            };
+            backup_backend?: {
+                commands: {
+                    create: Array<string>;
+                    delete: Array<string>;
+                    list: Array<string>;
+                    prune: Array<string>;
+                    restore: Array<string>;
+                };
+                environment: {
+                    [key: string]: {
+                        scope: 'global' | 'per_app';
+                        setting: string;
+                    };
+                };
+                image: string;
+                version: 1;
             };
             min_tipi_version?: string;
             website?: string;
@@ -815,6 +866,23 @@ export type InstalledPluginsDto = {
                 description: string;
                 title?: string;
             };
+            backup_backend?: {
+                commands: {
+                    create: Array<string>;
+                    delete: Array<string>;
+                    list: Array<string>;
+                    prune: Array<string>;
+                    restore: Array<string>;
+                };
+                environment: {
+                    [key: string]: {
+                        scope: 'global' | 'per_app';
+                        setting: string;
+                    };
+                };
+                image: string;
+                version: 1;
+            };
             min_tipi_version?: string;
             website?: string;
         } | null;
@@ -908,6 +976,23 @@ export type InstalledPluginDto = {
             }>;
             description: string;
             title?: string;
+        };
+        backup_backend?: {
+            commands: {
+                create: Array<string>;
+                delete: Array<string>;
+                list: Array<string>;
+                prune: Array<string>;
+                restore: Array<string>;
+            };
+            environment: {
+                [key: string]: {
+                    scope: 'global' | 'per_app';
+                    setting: string;
+                };
+            };
+            image: string;
+            version: 1;
         };
         min_tipi_version?: string;
         website?: string;
@@ -1041,11 +1126,6 @@ export type AppFormBody = {
     localSubdomain?: string;
     maxBackups?: number;
     openPort?: boolean;
-    plugins?: {
-        [key: string]: {
-            [key: string]: number | string | boolean;
-        };
-    };
     port?: number;
     skipEnv?: boolean;
     skipPull?: boolean;
@@ -1065,458 +1145,6 @@ export type UninstallAppBody = {
 
 export type UpdateAppBody = {
     performBackup: boolean;
-};
-
-export type SearchPluginsDto = {
-    data: Array<{
-        author: string;
-        available: boolean;
-        capabilities: Array<'backup-backend' | 'compose' | 'dashboard-widget'>;
-        compatibility: {
-            compatible: boolean;
-            minTipiVersion: string | null;
-            reason: 'deprecated' | 'min_tipi_version' | 'unavailable' | null;
-        };
-        deprecated: boolean;
-        description: string;
-        id: string;
-        installed: boolean;
-        name: string;
-        settings: {
-            global: Array<{
-                env_variable: string;
-                label: string;
-                required: boolean;
-                type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                default?: number | string | boolean;
-                encoding?: 'base64' | 'hex';
-                hint?: string;
-                max?: number;
-                min?: number;
-                options?: Array<{
-                    label: string;
-                    value: string;
-                }>;
-                pattern_error?: string;
-                placeholder?: string;
-                regex?: string;
-            }>;
-            per_app: Array<{
-                env_variable: string;
-                label: string;
-                required: boolean;
-                type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                default?: number | string | boolean;
-                encoding?: 'base64' | 'hex';
-                hint?: string;
-                max?: number;
-                min?: number;
-                options?: Array<{
-                    label: string;
-                    value: string;
-                }>;
-                pattern_error?: string;
-                placeholder?: string;
-                regex?: string;
-            }>;
-        };
-        short_desc: string;
-        source: string;
-        tipi_version: number;
-        urn: string;
-        version: string;
-        backup_backend?: {
-            commands: {
-                create: Array<string>;
-                delete: Array<string>;
-                list: Array<string>;
-                prune: Array<string>;
-                restore: Array<string>;
-            };
-            environment: {
-                [key: string]: {
-                    scope: 'global' | 'per_app';
-                    setting: string;
-                };
-            };
-            image: string;
-            version: 1;
-        };
-        min_tipi_version?: string;
-        website?: string;
-    }>;
-    total: number;
-    nextCursor?: string | null;
-};
-
-export type PluginDetailsDto = {
-    compatibility: {
-        compatible: boolean;
-        minTipiVersion: string | null;
-        reason: 'deprecated' | 'min_tipi_version' | 'unavailable' | null;
-    };
-    info: {
-        author: string;
-        available: boolean;
-        capabilities: Array<'backup-backend' | 'compose' | 'dashboard-widget'>;
-        deprecated: boolean;
-        description: string;
-        id: string;
-        name: string;
-        settings: {
-            global: Array<{
-                env_variable: string;
-                label: string;
-                required: boolean;
-                type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                default?: number | string | boolean;
-                encoding?: 'base64' | 'hex';
-                hint?: string;
-                max?: number;
-                min?: number;
-                options?: Array<{
-                    label: string;
-                    value: string;
-                }>;
-                pattern_error?: string;
-                placeholder?: string;
-                regex?: string;
-            }>;
-            per_app: Array<{
-                env_variable: string;
-                label: string;
-                required: boolean;
-                type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                default?: number | string | boolean;
-                encoding?: 'base64' | 'hex';
-                hint?: string;
-                max?: number;
-                min?: number;
-                options?: Array<{
-                    label: string;
-                    value: string;
-                }>;
-                pattern_error?: string;
-                placeholder?: string;
-                regex?: string;
-            }>;
-        };
-        short_desc: string;
-        source: string;
-        tipi_version: number;
-        urn: string;
-        version: string;
-        backup_backend?: {
-            commands: {
-                create: Array<string>;
-                delete: Array<string>;
-                list: Array<string>;
-                prune: Array<string>;
-                restore: Array<string>;
-            };
-            environment: {
-                [key: string]: {
-                    scope: 'global' | 'per_app';
-                    setting: string;
-                };
-            };
-            image: string;
-            version: 1;
-        };
-        min_tipi_version?: string;
-        website?: string;
-    };
-    installed: {
-        createdAt: number;
-        enabled: boolean;
-        globalConfig: {
-            [key: string]: number | string | boolean;
-        };
-        id: number;
-        info: {
-            author: string;
-            available: boolean;
-            capabilities: Array<'backup-backend' | 'compose' | 'dashboard-widget'>;
-            deprecated: boolean;
-            description: string;
-            id: string;
-            name: string;
-            settings: {
-                global: Array<{
-                    env_variable: string;
-                    label: string;
-                    required: boolean;
-                    type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                    default?: number | string | boolean;
-                    encoding?: 'base64' | 'hex';
-                    hint?: string;
-                    max?: number;
-                    min?: number;
-                    options?: Array<{
-                        label: string;
-                        value: string;
-                    }>;
-                    pattern_error?: string;
-                    placeholder?: string;
-                    regex?: string;
-                }>;
-                per_app: Array<{
-                    env_variable: string;
-                    label: string;
-                    required: boolean;
-                    type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                    default?: number | string | boolean;
-                    encoding?: 'base64' | 'hex';
-                    hint?: string;
-                    max?: number;
-                    min?: number;
-                    options?: Array<{
-                        label: string;
-                        value: string;
-                    }>;
-                    pattern_error?: string;
-                    placeholder?: string;
-                    regex?: string;
-                }>;
-            };
-            short_desc: string;
-            source: string;
-            tipi_version: number;
-            urn: string;
-            version: string;
-            backup_backend?: {
-                commands: {
-                    create: Array<string>;
-                    delete: Array<string>;
-                    list: Array<string>;
-                    prune: Array<string>;
-                    restore: Array<string>;
-                };
-                environment: {
-                    [key: string]: {
-                        scope: 'global' | 'per_app';
-                        setting: string;
-                    };
-                };
-                image: string;
-                version: 1;
-            };
-            min_tipi_version?: string;
-            website?: string;
-        } | null;
-        installedVersion: string;
-        latestTipiVersion: number | null;
-        latestVersion: string | null;
-        pluginId: string;
-        pluginStoreSlug: string;
-        tipiVersion: number;
-        updateAvailable: boolean;
-        updatedAt: number;
-        urn: string;
-    } | null;
-    updateAvailable: boolean;
-};
-
-export type InstalledPluginsDto = {
-    plugins: Array<{
-        createdAt: number;
-        enabled: boolean;
-        globalConfig: {
-            [key: string]: number | string | boolean;
-        };
-        id: number;
-        info: {
-            author: string;
-            available: boolean;
-            capabilities: Array<'backup-backend' | 'compose' | 'dashboard-widget'>;
-            deprecated: boolean;
-            description: string;
-            id: string;
-            name: string;
-            settings: {
-                global: Array<{
-                    env_variable: string;
-                    label: string;
-                    required: boolean;
-                    type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                    default?: number | string | boolean;
-                    encoding?: 'base64' | 'hex';
-                    hint?: string;
-                    max?: number;
-                    min?: number;
-                    options?: Array<{
-                        label: string;
-                        value: string;
-                    }>;
-                    pattern_error?: string;
-                    placeholder?: string;
-                    regex?: string;
-                }>;
-                per_app: Array<{
-                    env_variable: string;
-                    label: string;
-                    required: boolean;
-                    type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                    default?: number | string | boolean;
-                    encoding?: 'base64' | 'hex';
-                    hint?: string;
-                    max?: number;
-                    min?: number;
-                    options?: Array<{
-                        label: string;
-                        value: string;
-                    }>;
-                    pattern_error?: string;
-                    placeholder?: string;
-                    regex?: string;
-                }>;
-            };
-            short_desc: string;
-            source: string;
-            tipi_version: number;
-            urn: string;
-            version: string;
-            backup_backend?: {
-                commands: {
-                    create: Array<string>;
-                    delete: Array<string>;
-                    list: Array<string>;
-                    prune: Array<string>;
-                    restore: Array<string>;
-                };
-                environment: {
-                    [key: string]: {
-                        scope: 'global' | 'per_app';
-                        setting: string;
-                    };
-                };
-                image: string;
-                version: 1;
-            };
-            min_tipi_version?: string;
-            website?: string;
-        } | null;
-        installedVersion: string;
-        latestTipiVersion: number | null;
-        latestVersion: string | null;
-        pluginId: string;
-        pluginStoreSlug: string;
-        tipiVersion: number;
-        updateAvailable: boolean;
-        updatedAt: number;
-        urn: string;
-    }>;
-};
-
-export type InstalledPluginDto = {
-    createdAt: number;
-    enabled: boolean;
-    globalConfig: {
-        [key: string]: number | string | boolean;
-    };
-    id: number;
-    info: {
-        author: string;
-        available: boolean;
-        capabilities: Array<'backup-backend' | 'compose' | 'dashboard-widget'>;
-        deprecated: boolean;
-        description: string;
-        id: string;
-        name: string;
-        settings: {
-            global: Array<{
-                env_variable: string;
-                label: string;
-                required: boolean;
-                type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                default?: number | string | boolean;
-                encoding?: 'base64' | 'hex';
-                hint?: string;
-                max?: number;
-                min?: number;
-                options?: Array<{
-                    label: string;
-                    value: string;
-                }>;
-                pattern_error?: string;
-                placeholder?: string;
-                regex?: string;
-            }>;
-            per_app: Array<{
-                env_variable: string;
-                label: string;
-                required: boolean;
-                type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
-                default?: number | string | boolean;
-                encoding?: 'base64' | 'hex';
-                hint?: string;
-                max?: number;
-                min?: number;
-                options?: Array<{
-                    label: string;
-                    value: string;
-                }>;
-                pattern_error?: string;
-                placeholder?: string;
-                regex?: string;
-            }>;
-        };
-        short_desc: string;
-        source: string;
-        tipi_version: number;
-        urn: string;
-        version: string;
-        backup_backend?: {
-            commands: {
-                create: Array<string>;
-                delete: Array<string>;
-                list: Array<string>;
-                prune: Array<string>;
-                restore: Array<string>;
-            };
-            environment: {
-                [key: string]: {
-                    scope: 'global' | 'per_app';
-                    setting: string;
-                };
-            };
-            image: string;
-            version: 1;
-        };
-        min_tipi_version?: string;
-        website?: string;
-    } | null;
-    installedVersion: string;
-    latestTipiVersion: number | null;
-    latestVersion: string | null;
-    pluginId: string;
-    pluginStoreSlug: string;
-    tipiVersion: number;
-    updateAvailable: boolean;
-    updatedAt: number;
-    urn: string;
-};
-
-export type InstallPluginBodyDto = {
-    globalConfig?: {
-        [key: string]: number | string | boolean;
-    };
-};
-
-export type PluginSuccessDto = {
-    success: boolean;
-};
-
-export type UpdatePluginBodyDto = {
-    globalConfig?: {
-        [key: string]: number | string | boolean;
-    };
-};
-
-export type UpdatePluginConfigBodyDto = {
-    globalConfig: {
-        [key: string]: number | string | boolean;
-    };
 };
 
 export type LinksDto = {
@@ -2606,158 +2234,6 @@ export type RestartAllAppsData = {
 export type RestartAllAppsResponses = {
     201: unknown;
 };
-
-export type SearchCatalogData = {
-    body?: never;
-    path?: never;
-    query?: {
-        capability?: 'backup-backend' | 'compose' | 'dashboard-widget';
-        cursor?: string;
-        pageSize?: number | string;
-        search?: string;
-        storeId?: string;
-    };
-    url: '/api/plugins/catalog/search';
-};
-
-export type SearchCatalogResponses = {
-    default: SearchPluginsDto;
-};
-
-export type SearchCatalogResponse = SearchCatalogResponses[keyof SearchCatalogResponses];
-
-export type GetCatalogPluginData = {
-    body?: never;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/catalog/{urn}';
-};
-
-export type GetCatalogPluginResponses = {
-    default: PluginDetailsDto;
-};
-
-export type GetCatalogPluginResponse = GetCatalogPluginResponses[keyof GetCatalogPluginResponses];
-
-export type GetInstalledPluginsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/plugins/installed';
-};
-
-export type GetInstalledPluginsResponses = {
-    default: InstalledPluginsDto;
-};
-
-export type GetInstalledPluginsResponse = GetInstalledPluginsResponses[keyof GetInstalledPluginsResponses];
-
-export type GetInstalledPluginData = {
-    body?: never;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/installed/{urn}';
-};
-
-export type GetInstalledPluginResponses = {
-    default: InstalledPluginDto;
-};
-
-export type GetInstalledPluginResponse = GetInstalledPluginResponses[keyof GetInstalledPluginResponses];
-
-export type InstallPluginData = {
-    body: InstallPluginBodyDto;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/{urn}/install';
-};
-
-export type InstallPluginResponses = {
-    default: PluginSuccessDto;
-};
-
-export type InstallPluginResponse = InstallPluginResponses[keyof InstallPluginResponses];
-
-export type UpdatePluginData = {
-    body: UpdatePluginBodyDto;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/{urn}/update';
-};
-
-export type UpdatePluginResponses = {
-    default: PluginSuccessDto;
-};
-
-export type UpdatePluginResponse = UpdatePluginResponses[keyof UpdatePluginResponses];
-
-export type RemovePluginData = {
-    body?: never;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/{urn}';
-};
-
-export type RemovePluginResponses = {
-    default: PluginSuccessDto;
-};
-
-export type RemovePluginResponse = RemovePluginResponses[keyof RemovePluginResponses];
-
-export type EnablePluginData = {
-    body?: never;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/{urn}/enable';
-};
-
-export type EnablePluginResponses = {
-    default: PluginSuccessDto;
-};
-
-export type EnablePluginResponse = EnablePluginResponses[keyof EnablePluginResponses];
-
-export type DisablePluginData = {
-    body?: never;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/{urn}/disable';
-};
-
-export type DisablePluginResponses = {
-    default: PluginSuccessDto;
-};
-
-export type DisablePluginResponse = DisablePluginResponses[keyof DisablePluginResponses];
-
-export type UpdateGlobalConfigData = {
-    body: UpdatePluginConfigBodyDto;
-    path: {
-        urn: string;
-    };
-    query?: never;
-    url: '/api/plugins/{urn}/config';
-};
-
-export type UpdateGlobalConfigResponses = {
-    default: PluginSuccessDto;
-};
-
-export type UpdateGlobalConfigResponse = UpdateGlobalConfigResponses[keyof UpdateGlobalConfigResponses];
 
 export type AppEventsData = {
     body?: never;

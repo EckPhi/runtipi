@@ -32,7 +32,9 @@ export class UpdateConfigHandler implements ILifecycleHandler<UpdateConfigParams
     if (!appInfo) throw new TranslatableError('APP_ERROR_APP_NOT_FOUND', { id: appUrn }, HttpStatus.NOT_FOUND);
 
     const input = params?.form ?? {};
-    const retained = Object.fromEntries(['backupBackend', 'plugins'].filter((key) => key in app.config).map((key) => [key, app.config[key]]));
+    // The settings form does not send the backup backend override; keep it. Stored `plugins` are kept by
+    // the validation service from `app.config`.
+    const retained = 'backupBackend' in app.config ? { backupBackend: app.config.backupBackend } : {};
     const form = await this.validationService.validateUpdateConfigSettings(
       appUrn,
       appInfo,

@@ -2,7 +2,6 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { extractAppUrn } from '@/common/helpers/app-helpers';
 import { pLimit, sanitizeFilename } from '@/common/helpers/file-helpers';
 import { ArchiveService } from '@/core/archive/archive.service';
@@ -552,15 +551,12 @@ export class BackupManager implements OnModuleInit {
     if (!(await this.availableBackends()).some((backend) => backend.id === id)) throw new BadRequestException(`Backup backend ${id} is unavailable`);
   }
 
-  public async validateAppBackupConfig(appUrn: AppUrn, form: { backupBackend?: string; plugins?: Record<string, PluginConfig> }) {
+  // Only the backend selection: `plugins` is validated by PluginsService.resolveAppPluginConfig,
+  // which keeps stored backup-backend settings (written by configureBackup) untouched.
+  public async validateAppBackupConfig(appUrn: AppUrn, form: { backupBackend?: unknown }) {
+    if (!form.backupBackend) return;
     const app = await this.appsRepository.getAppByUrn(appUrn);
-    if (form.backupBackend && form.backupBackend !== app?.config.backupBackend) await this.validateBackend(form.backupBackend);
-    const previous = app?.config.plugins as Record<string, PluginConfig> | undefined;
-    for (const [id, values] of Object.entries(form.plugins ?? {})) {
-      if (isDeepStrictEqual(values, previous?.[id])) continue;
-      if (!this.backends) throw new BadRequestException('Backup plugin support is unavailable');
-      form.plugins![id] = await this.backends.validateSettings(id, values);
-    }
+    if (form.backupBackend !== app?.config.backupBackend) await this.validateBackend(String(form.backupBackend));
   }
 
   public async configureBackup(appUrn: AppUrn, backendId: string, input: PluginConfig) {

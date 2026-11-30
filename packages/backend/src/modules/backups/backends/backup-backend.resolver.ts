@@ -8,7 +8,7 @@ import { AppsRepository } from '@/modules/apps/apps.repository';
 import { MarketplaceService } from '@/modules/marketplace/marketplace.service';
 import { BackupConfigStore } from '@/modules/plugins/backup-config-store';
 import { PluginsRepository } from '@/modules/plugins/plugins.repository';
-import { validatePluginConfig, type PluginConfig } from '@/modules/plugins/plugin-config.helpers';
+import { validateAppPluginConfig, validatePluginConfig, type PluginConfig } from '@/modules/plugins/plugin-config.helpers';
 import { isBelowMinTipiVersion } from '@/common/helpers/version-helpers';
 import { APP_ASYNC_MUTEX } from '@/utils/mutex/mutex.module';
 import { AsyncMutex } from '@/utils/mutex/async-mutex';
@@ -130,7 +130,7 @@ export class BackupBackendResolver {
     backupBackendIdSchema.assert(id);
     if (id === 'local') return {};
     const { manifest } = await this.installed(id);
-    const result = validatePluginConfig(manifest.settings.per_app, input);
+    const result = validateAppPluginConfig(manifest.settings.per_app, input);
     if (!result.success) throw new BadRequestException(result.reason);
     return result.config;
   }
@@ -155,7 +155,7 @@ export class BackupBackendResolver {
       }
     }
     const global = validatePluginConfig(manifest.settings.global, row.globalConfig);
-    const perApp = validatePluginConfig(manifest.settings.per_app, perAppInput);
+    const perApp = validateAppPluginConfig(manifest.settings.per_app, perAppInput);
     if (!global.success || !perApp.success) throw new BadRequestException(`Backup backend ${id} has invalid settings`);
     // Retain per-app keys outside the app row (they must survive an uninstall that
     // keeps backups), but only write when they changed: this runs on every list.

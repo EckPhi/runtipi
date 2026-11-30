@@ -12,7 +12,6 @@ export const appFormSchema = type({
   enableAuth: 'boolean?',
   localSubdomain: '/^[a-zA-Z0-9-]{1,63}$/?',
   backupBackend: backupBackendIdSchema.optional(),
-  plugins: type({ '[string]': { '[string]': 'string | number | boolean' } }).optional(),
   maxBackups: 'number >= 0 & number <= 100?',
   skipEnv: 'boolean = false',
   skipPull: 'boolean = false',

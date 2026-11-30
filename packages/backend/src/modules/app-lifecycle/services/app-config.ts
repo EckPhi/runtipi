@@ -12,7 +12,6 @@ const SETTING_KEYS = new Set([
   'localSubdomain',
   'maxBackups',
   'backupBackend',
-  'plugins',
   'skipEnv',
   'skipPull',
   'skipRun',

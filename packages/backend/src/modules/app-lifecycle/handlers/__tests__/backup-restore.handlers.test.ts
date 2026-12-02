@@ -227,6 +227,30 @@ describe('RestoreAppHandler', () => {
     });
   });
 
+  it.each([
+    ['the command fails before reaching the backend', () => appEventsQueue.publish.mockResolvedValue({ success: false, message: 'stop failed' })],
+    ['the restore command cannot be published', () => appEventsQueue.publish.mockRejectedValue(new Error('queue unavailable'))],
+  ])('releases the backend reservation when %s', async (_, arrange) => {
+    appRepository.getAppByUrn.mockResolvedValue(fromPartial({ id: 24, status: 'running', config: {} }));
+    arrange();
+    const backups = mock<BackupManager>();
+    const reservation = '00000000-0000-4000-8000-000000000000';
+
+    const handler = new RestoreAppHandler(
+      appRepository,
+      appEventsQueue,
+      statusManager,
+      appFilesManager,
+      startAppHandler,
+      new AppOperationsService(mock<AppJobService>(), mock<LoggerService>()),
+      backups,
+    );
+    await handler.execute(appUrn, { filename: 'snapshot123', backendId: 'fixture:store', backendReservation: reservation });
+    await flushPromises();
+
+    expect(backups.releaseBackendReservation).toHaveBeenCalledWith(reservation);
+  });
+
   it('marks the app stopped when restore fails after it stops the app', async () => {
     appRepository.getAppByUrn.mockResolvedValue(fromPartial({ id: 23, status: 'running', config: {} }));
     appEventsQueue.publish.mockResolvedValue({ success: false, message: 'restore failed', appStopped: true });

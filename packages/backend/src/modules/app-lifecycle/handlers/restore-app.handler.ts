@@ -1,9 +1,10 @@
 import { AppOperationsService } from '../services/app-operations.service';
 import { TranslatableError } from '@/common/error/translatable-error';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import type { AppUrn } from '@runtipi/common/types';
 import { AppFilesManager } from '../../apps/app-files-manager';
 import { AppsRepository } from '../../apps/apps.repository';
+import { BackupManager } from '../../backups/backup.manager';
 import { AppEventsQueue } from '../../queue/entities/app-events';
 import { StatusManagerService } from '../services/status-manager.service';
 import { type HandlerResult, type ILifecycleHandler, generateRequestId } from './base-handler';
@@ -24,6 +25,7 @@ export class RestoreAppHandler implements ILifecycleHandler<RestoreAppParams> {
     private readonly appFilesManager: AppFilesManager,
     private readonly startAppHandler: StartAppHandler,
     private readonly operations: AppOperationsService,
+    @Optional() private readonly backups?: BackupManager,
   ) {}
 
   async execute(appUrn: AppUrn, params?: RestoreAppParams): Promise<HandlerResult> {
@@ -44,15 +46,22 @@ export class RestoreAppHandler implements ILifecycleHandler<RestoreAppParams> {
     const requestId = generateRequestId();
 
     return this.operations.submit(appUrn, 'restore', requestId, async (progress) => {
-      const result = await this.appEventsQueue.publish({
-        appUrn,
-        command: 'restore',
-        requestId,
-        filename,
-        backendId: params?.backendId,
-        backendReservation: params?.backendReservation,
-        form: app.config,
-      });
+      let result: Awaited<ReturnType<AppEventsQueue['publish']>>;
+      try {
+        result = await this.appEventsQueue.publish({
+          appUrn,
+          command: 'restore',
+          requestId,
+          filename,
+          backendId: params?.backendId,
+          backendReservation: params?.backendReservation,
+          form: app.config,
+        });
+      } finally {
+        // The reservation holds a copy of the backend secrets. The command consumes it only when it reaches
+        // the backend; release it whatever happened (stop failed, rejected reservation, publish failure).
+        this.backups?.releaseBackendReservation(params?.backendReservation);
+      }
       const { success, message } = result;
       const appStopped = 'appStopped' in result && result.appStopped === true;
 

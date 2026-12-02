@@ -560,6 +560,11 @@ export class BackupManager implements OnModuleInit {
     for (const backup of await local.list()) await local.delete(backup.id);
   }
 
+  /** The backend an app's backups go to. Only reads the settings, the backend is not started. */
+  public async getSelectedBackendId(appUrn: AppUrn) {
+    return this.backends ? this.backends.selectedId(appUrn) : 'local';
+  }
+
   public async listBackupsByAppId(appUrn: AppUrn) {
     return this.localBackend(appUrn).list();
   }

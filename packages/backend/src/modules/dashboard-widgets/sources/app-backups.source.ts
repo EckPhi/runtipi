@@ -11,9 +11,10 @@ export type AppBackupState = 'ok' | 'error' | 'none';
 export type AppBackupStatus = {
   urn: AppUrn;
   name: string;
-  count: number;
-  /** Total size of the app's backups, in bytes. */
-  size: number;
+  /** `null` for a plugin backend: listing it runs the backend's container, too costly for a dashboard. */
+  count: number | null;
+  /** Total size of the app's backups, in bytes. `null` for a plugin backend. */
+  size: number | null;
   /** Time of the newest backup, in milliseconds. */
   lastBackupAt: number | null;
   lastError: string | null;
@@ -29,13 +30,20 @@ const CACHE_MS = 30_000;
 
 /**
  * An app's backups are failing when the latest recorded attempt failed: there is an error newer than both the last
- * success and the newest archive (an archive can also come from an upload or an update).
+ * success and the newest archive (an archive can also come from an upload or an update). Without a count (plugin
+ * backends), a recorded success means the app has backups.
  */
-export const getBackupState = (params: { count: number; lastBackupAt: number | null; lastSuccessAt: number | null; lastErrorAt: number | null }) => {
+export const getBackupState = (params: {
+  count: number | null;
+  lastBackupAt: number | null;
+  lastSuccessAt: number | null;
+  lastErrorAt: number | null;
+}) => {
   const lastGood = Math.max(params.lastBackupAt ?? 0, params.lastSuccessAt ?? 0);
 
   if (params.lastErrorAt !== null && params.lastErrorAt > lastGood) return 'error';
-  return params.count > 0 ? 'ok' : 'none';
+  const hasBackups = params.count === null ? params.lastSuccessAt !== null : params.count > 0;
+  return hasBackups ? 'ok' : 'none';
 };
 
 /** Backup count, size, last backup time and last error per app. */
@@ -63,22 +71,27 @@ export class AppBackupsSource {
     const result = await Promise.all(
       apps.map((app) =>
         limit(async (): Promise<AppBackupStatus> => {
-          const files = await this.backups.listBackupsByAppId(app.urn);
           const status = statusByApp.get(app.id);
-          const lastBackupAt = files.length > 0 ? Math.max(...files.map((file) => file.date)) : null;
           const lastSuccessAt = status?.lastSuccessAt ? status.lastSuccessAt * 1000 : null;
           const lastErrorAt = status?.lastErrorAt ? status.lastErrorAt * 1000 : null;
+          // Local archives are read from disk. A plugin backend is only listed by running its container, so for those
+          // the widget relies on the recorded outcome of the backups Runtipi ran.
+          const local = (await this.backups.getSelectedBackendId(app.urn).catch(() => 'local')) === 'local';
+          const files = local ? await this.backups.listBackupsByAppId(app.urn) : null;
+          const count = files ? files.length : null;
+          const size = files ? files.reduce((total, file) => total + (file.size ?? 0), 0) : null;
+          const lastBackupAt = files ? (files.length > 0 ? Math.max(...files.map((file) => file.date)) : null) : lastSuccessAt;
 
           return {
             urn: app.urn,
             name: app.name,
-            count: files.length,
-            size: files.reduce((total, file) => total + file.size, 0),
+            count,
+            size,
             lastBackupAt,
             lastError: status?.lastError ?? null,
             lastErrorParams: status?.lastErrorParams ?? null,
             lastErrorAt,
-            status: getBackupState({ count: files.length, lastBackupAt, lastSuccessAt, lastErrorAt }),
+            status: getBackupState({ count, lastBackupAt, lastSuccessAt, lastErrorAt }),
           };
         }),
       ),

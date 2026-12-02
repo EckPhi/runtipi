@@ -35,9 +35,10 @@ describe('AppBackupsSource', () => {
     ]);
   });
 
-  it('treats a recorded success as having backups when the count is unknown', () => {
+  it('treats a recorded success as having backups when the count is unknown, and otherwise does not claim there are none', () => {
     expect(getBackupState({ count: null, lastBackupAt: 1_000, lastSuccessAt: 1_000, lastErrorAt: null })).toBe('ok');
-    expect(getBackupState({ count: null, lastBackupAt: null, lastSuccessAt: null, lastErrorAt: null })).toBe('none');
+    expect(getBackupState({ count: null, lastBackupAt: null, lastSuccessAt: null, lastErrorAt: null })).toBe('unknown');
+    expect(getBackupState({ count: 0, lastBackupAt: null, lastSuccessAt: null, lastErrorAt: null })).toBe('none');
     expect(getBackupState({ count: null, lastBackupAt: 1_000, lastSuccessAt: 1_000, lastErrorAt: 2_000 })).toBe('error');
   });
 });

@@ -36,7 +36,11 @@ widget picks a **type** from a fixed set of renderers and binds it to a **data s
 | --------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | `app-resources` | `list`, `stat`, `progress`   | CPU (share of the host) and memory of each app's running containers, from Docker stats. `progress` shows app memory against host memory. | 15 s / 10 s                 |
 | `app-storage`   | `list`, `stat`, `timeseries` | Size of each app's app-data folder, sampled every 6 hours and kept for 31 days, with the growth over the period.                         | 15 min / 5 min              |
-| `app-backups`   | `list`, `stat`               | Last backup time, number and size of backups, and the last error per app. `stat` counts apps whose latest backup failed.                 | 60 s / 30 s                 |
+| `app-backups`   | `list`, `stat`               | Last backup time, number and size of backups, and the last error per app. `stat` counts apps whose latest backup failed. ¹               | 60 s / 30 s                 |
+
+¹ For apps whose backups go to a plugin backend (for example Restic), the number and size of backups are not shown:
+listing such a backend runs its container, too costly for a dashboard. The last backup time and status come from the
+backups Runtipi ran. Until Runtipi has backed up such an app once, its status shows as unknown.
 
 Sources are cached in the backend, so several widgets on the same source and several open dashboards share one read.
 Storage sampling only runs while an enabled plugin has an `app-storage` widget. Right after such a widget appears it

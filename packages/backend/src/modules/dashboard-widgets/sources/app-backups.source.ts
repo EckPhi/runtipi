@@ -6,7 +6,8 @@ import { BackupManager } from '../../backups/backup.manager';
 import { CachedValue } from '../cached-value';
 import { InstalledAppsReader } from '../installed-apps.reader';
 
-export type AppBackupState = 'ok' | 'error' | 'none';
+/** `unknown`: an app on a plugin backend that Runtipi has not backed up since it started recording outcomes. */
+export type AppBackupState = 'ok' | 'error' | 'none' | 'unknown';
 
 export type AppBackupStatus = {
   urn: AppUrn;
@@ -31,7 +32,8 @@ const CACHE_MS = 30_000;
 /**
  * An app's backups are failing when the latest recorded attempt failed: there is an error newer than both the last
  * success and the newest archive (an archive can also come from an upload or an update). Without a count (plugin
- * backends), a recorded success means the app has backups.
+ * backends), a recorded success means the app has backups, and no recorded outcome means we cannot tell: its
+ * repository may hold backups made before outcomes were recorded.
  */
 export const getBackupState = (params: {
   count: number | null;
@@ -42,8 +44,8 @@ export const getBackupState = (params: {
   const lastGood = Math.max(params.lastBackupAt ?? 0, params.lastSuccessAt ?? 0);
 
   if (params.lastErrorAt !== null && params.lastErrorAt > lastGood) return 'error';
-  const hasBackups = params.count === null ? params.lastSuccessAt !== null : params.count > 0;
-  return hasBackups ? 'ok' : 'none';
+  if (params.count === null) return params.lastSuccessAt !== null ? 'ok' : 'unknown';
+  return params.count > 0 ? 'ok' : 'none';
 };
 
 /** Backup count, size, last backup time and last error per app. */

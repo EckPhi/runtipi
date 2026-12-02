@@ -210,6 +210,30 @@ describe('backups', () => {
     ]);
   });
 
+  it('lists apps with an unknown backup status after healthy ones', () => {
+    const unknown: AppBackupsSnapshot['apps'][number] = {
+      urn: 'restic:s' as AppUrn,
+      name: 'Restic',
+      count: null,
+      size: null,
+      lastBackupAt: null,
+      lastError: null,
+      lastErrorParams: null,
+      lastErrorAt: null,
+      status: 'unknown',
+    };
+    const data = mapBackups(widget({ type: 'list', source: 'app-backups' }), { ...snapshot, apps: [unknown, ...snapshot.apps] });
+
+    if (data.type !== 'list') throw new Error('expected a list');
+    expect(data.rows.map((row) => [row.name, row.status])).toEqual([
+      ['Broken', 'error'],
+      ['Never', 'none'],
+      ['Stale', 'ok'],
+      ['Healthy', 'ok'],
+      ['Restic', 'unknown'],
+    ]);
+  });
+
   it('counts failing apps and shows the latest backup in a stat', () => {
     expect(mapBackups(widget({ type: 'stat', source: 'app-backups' }), snapshot)).toEqual({
       type: 'stat',

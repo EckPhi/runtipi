@@ -9957,6 +9957,9 @@
                               "const": "ok"
                             },
                             {
+                              "const": "unknown"
+                            },
+                            {
                               "type": "null"
                             }
                           ]

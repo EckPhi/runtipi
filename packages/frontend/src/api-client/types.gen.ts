@@ -1466,7 +1466,7 @@ export type DashboardWidgetDataDto = {
             } | null;
             name: string;
             share: number | null;
-            status: 'error' | 'none' | 'ok' | null;
+            status: 'error' | 'none' | 'ok' | 'unknown' | null;
             urn: string;
             values: Array<{
                 kind: 'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size';

@@ -71,7 +71,8 @@ export const mapResources = (widget: PluginWidget, snapshot: AppResourcesSnapsho
   }
 };
 
-const BACKUP_STATE_ORDER: Record<AppBackupState, number> = { error: 0, none: 1, ok: 2 };
+// Apps that need attention first. An unknown status is not a problem we know of, so it goes last.
+const BACKUP_STATE_ORDER: Record<AppBackupState, number> = { error: 0, none: 1, ok: 2, unknown: 3 };
 
 export const mapBackups = (widget: PluginWidget, snapshot: AppBackupsSnapshot): WidgetData => {
   if (widget.type === 'stat') {

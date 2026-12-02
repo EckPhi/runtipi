@@ -11,6 +11,8 @@ const STATUS_CLASS: Record<NonNullable<Row['status']>, string> = {
   ok: 'status-green',
   error: 'status-red',
   none: 'status-secondary',
+  // Not a known problem, only a status the dashboard cannot tell: drawn neutral, unlike the colours above.
+  unknown: 'status-azure',
 };
 
 const StatusDot = ({ status }: { status: NonNullable<Row['status']> }) => {

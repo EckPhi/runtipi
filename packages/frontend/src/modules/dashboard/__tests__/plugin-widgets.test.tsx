@@ -188,6 +188,28 @@ describe('PluginWidgets', () => {
     expect(screen.getAllByTestId('widget-list-row')[0]?.textContent).toContain('App nextcloud:store not found');
   });
 
+  it('shows an unknown backup status without claiming there is no backup', () => {
+    const data = DATA[backups.key];
+    if (data?.type !== 'list' || !data.rows[1]) throw new Error('expected a list');
+    const original = data.rows[1];
+    data.rows[1] = {
+      ...original,
+      status: 'unknown',
+      values: [
+        { kind: 'last_backup', value: null },
+        { kind: 'backup_count', value: null },
+        { kind: 'backup_size', value: null },
+      ],
+    };
+
+    renderWidgets([backups]);
+    data.rows[1] = original;
+
+    const row = screen.getAllByTestId('widget-list-row')[1] as HTMLElement;
+    expect(within(row).getByTitle('Backup status unknown until the next backup')).toBeTruthy();
+    expect(within(row).queryByTitle('No backup yet')).toBeNull();
+  });
+
   it('shows per-app resource usage', () => {
     renderWidgets([resources]);
 

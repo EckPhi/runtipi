@@ -33,7 +33,7 @@ const listRowSchema = type({
   urn: 'string',
   name: 'string',
   values: widgetValueSchema.array(),
-  status: type("'ok' | 'error' | 'none'").or('null'),
+  status: type("'ok' | 'error' | 'none' | 'unknown'").or('null'),
   /** The error text, or a translation key when `errorParams` is set. */
   error: type('string').or('null'),
   errorParams: type({ '[string]': 'string' }).or('null'),

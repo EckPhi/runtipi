@@ -410,6 +410,7 @@
   "DASHBOARD_WIDGET_STATUS_OK": "Backed up",
   "DASHBOARD_WIDGET_STATUS_ERROR": "Last backup failed",
   "DASHBOARD_WIDGET_STATUS_NONE": "No backup yet",
+  "DASHBOARD_WIDGET_STATUS_UNKNOWN": "Backup status unknown until the next backup",
   "DASHBOARD_WIDGET_KIND_CPU": "CPU",
   "DASHBOARD_WIDGET_KIND_MEMORY": "Memory",
   "DASHBOARD_WIDGET_KIND_SIZE": "Size",

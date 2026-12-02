@@ -11,6 +11,7 @@ const SETTING_KEYS = new Set([
   'enableAuth',
   'localSubdomain',
   'maxBackups',
+  'backupBackend',
   'skipEnv',
   'skipPull',
   'skipRun',

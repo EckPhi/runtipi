@@ -5,6 +5,7 @@ import type { ArchiveEntry } from '@/core/archive/archive.service';
 import type { FilesystemService } from '@/core/filesystem/filesystem.service';
 import type { LoggerService } from '@/core/logger/logger.service';
 
+import { applyBackupMetadata, copyBackupMetadata } from './backup-metadata';
 import { backupManifestFilename } from './backup-policy';
 
 export const migrationMetadataFilename = 'runtipi-migrations.json';
@@ -143,10 +144,10 @@ export class BackupArchive {
     await Promise.all(workers);
   }
 
-  public async stageBackupDirectory(source: string, destination: string, name: string, filter?: fs.CopyOptions['filter']) {
+  public async stageBackupDirectory(source: string, destination: string, name: string, filter?: fs.CopyOptions['filter'], preserveMetadata = false) {
     const quarantine = path.join(path.dirname(destination), '.backup-quarantine', path.basename(destination));
     try {
-      await this.copySourceToQuarantine(source, quarantine, filter);
+      await this.copySourceToQuarantine(source, quarantine, filter, source, preserveMetadata);
     } catch (error) {
       this.logger.error(`Error copying ${name} to backup quarantine:`, error);
       throw new Error(`Failed to copy ${name} for backup`, { cause: error });
@@ -164,14 +165,22 @@ export class BackupArchive {
       throw new Error(`Failed to copy ${name} for backup`);
     }
 
+    if (preserveMetadata) await copyBackupMetadata(quarantine, destination);
+
     if (!(await this.filesystem.removeDirectory(path.dirname(quarantine)))) {
       throw new Error('Failed to remove backup quarantine');
     }
   }
 
-  private async copySourceToQuarantine(source: string, destination: string, filter?: fs.CopyOptions['filter'], filterSource = source): Promise<void> {
+  private async copySourceToQuarantine(
+    source: string,
+    destination: string,
+    filter?: fs.CopyOptions['filter'],
+    filterSource = source,
+    preserveMetadata = false,
+  ): Promise<void> {
     if (process.platform !== 'linux') {
-      await this.copySourceToQuarantineOutsideLinux(source, destination, filter, filterSource);
+      await this.copySourceToQuarantineOutsideLinux(source, destination, filter, filterSource, preserveMetadata);
       return;
     }
 
@@ -191,6 +200,7 @@ export class BackupArchive {
 
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
       await fs.promises.symlink(await fs.promises.readlink(source), destination);
+      if (preserveMetadata) await applyBackupMetadata(await fs.promises.lstat(source), destination);
       return;
     }
 
@@ -204,6 +214,7 @@ export class BackupArchive {
         }
 
         await this.copyFileFromHandle(sourceHandlePath, destination);
+        if (preserveMetadata) await applyBackupMetadata(stats, destination);
         return;
       }
       if (!stats.isDirectory()) {
@@ -218,8 +229,10 @@ export class BackupArchive {
           path.join(destination, entry.name),
           filter,
           path.join(filterSource, entry.name),
+          preserveMetadata,
         );
       }
+      if (preserveMetadata) await applyBackupMetadata(stats, destination);
     } finally {
       await sourceHandle.close().catch((error) => this.logger.warn(`Failed to close backup file ${source}`, error));
     }
@@ -270,6 +283,7 @@ export class BackupArchive {
     destination: string,
     filter?: fs.CopyOptions['filter'],
     filterSource = source,
+    preserveMetadata = false,
   ): Promise<void> {
     if (filter && !(await filter(filterSource, destination))) {
       return;
@@ -279,6 +293,7 @@ export class BackupArchive {
     if (stats.isSymbolicLink()) {
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
       await fs.promises.symlink(await fs.promises.readlink(source), destination);
+      if (preserveMetadata) await applyBackupMetadata(await fs.promises.lstat(source), destination);
       return;
     }
 
@@ -289,6 +304,7 @@ export class BackupArchive {
 
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
       await fs.promises.copyFile(source, destination);
+      if (preserveMetadata) await applyBackupMetadata(stats, destination);
       return;
     }
 
@@ -302,7 +318,8 @@ export class BackupArchive {
       const entrySource = path.join(source, entry);
       const entryDestination = path.join(destination, entry);
       const entryFilterSource = path.join(filterSource, entry);
-      await this.copySourceToQuarantineOutsideLinux(entrySource, entryDestination, filter, entryFilterSource);
+      await this.copySourceToQuarantineOutsideLinux(entrySource, entryDestination, filter, entryFilterSource, preserveMetadata);
     }
+    if (preserveMetadata) await applyBackupMetadata(stats, destination);
   }
 }

@@ -9,6 +9,7 @@ import {
   Injectable,
   Param,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -21,7 +22,18 @@ import type { Response } from 'express';
 import { AppLifecycleService } from '../app-lifecycle/app-lifecycle.service';
 import { AuthGuard } from '../auth/auth.guard';
 import { BackupsService } from './backups.service';
-import { BackupRequestDto, DeleteAppBackupBodyDto, GetAppBackupsDto, GetAppBackupsQueryDto, RestoreAppBackupDto } from './dto/backups.dto';
+import {
+  BackupRequestDto,
+  DeleteAppBackupBodyDto,
+  GetAppBackupsDto,
+  GetAppBackupsQueryDto,
+  RestoreAppBackupDto,
+  ConfigureBackupDto,
+  BackupSettingsDto,
+  BackupBackendsDto,
+} from './dto/backups.dto';
+import { normalizeBackupReference } from './backup-reference';
+import { BackupManager } from './backup.manager';
 
 @Injectable()
 @UseGuards(AuthGuard)
@@ -30,7 +42,14 @@ export class BackupsController {
   constructor(
     private readonly backupsService: BackupsService,
     private readonly appLifecycleService: AppLifecycleService,
+    private readonly backupManager: BackupManager,
   ) {}
+
+  @Get('backends')
+  @ApiResponse({ type: BackupBackendsDto })
+  async getBackupBackends() {
+    return { backends: await this.backupManager.availableBackends() };
+  }
 
   @Post(':urn/backup')
   @ApiResponse({ type: BackupRequestDto })
@@ -42,33 +61,38 @@ export class BackupsController {
   @Post(':urn/restore')
   @ApiResponse({ type: BackupRequestDto })
   async restoreAppBackup(@Param('urn') urn: string, @Body() body: RestoreAppBackupDto) {
-    const sanitizedFilename = sanitizeFilename(body.filename);
-
-    if (sanitizedFilename !== body.filename || !sanitizedFilename.endsWith('.tar.gz')) {
-      throw new BadRequestException('Invalid backup filename');
-    }
-
-    const res = await this.appLifecycleService.restoreApp({ appUrn: castAppUrn(urn), filename: sanitizedFilename });
+    const res = await this.appLifecycleService.restoreApp({ appUrn: castAppUrn(urn), ...normalizeBackupReference(body) });
     return BackupRequestDto.parse(res, { reportOnly: true });
   }
 
   @Get(':urn')
   @ApiResponse({ type: GetAppBackupsDto })
   async getAppBackups(@Param('urn') urn: string, @Query() query: GetAppBackupsQueryDto) {
-    const backups = await this.backupsService.getAppBackups({ appUrn: castAppUrn(urn), page: query.page ?? 0, pageSize: query.pageSize ?? 10 });
+    const backups = await this.backupsService.getAppBackups({
+      appUrn: castAppUrn(urn),
+      page: query.page ?? 1,
+      pageSize: query.pageSize ?? 10,
+      backendId: query.backendId,
+    });
 
     return GetAppBackupsDto.parse(backups, { reportOnly: true });
   }
 
   @Delete(':urn')
   async deleteAppBackup(@Param('urn') urn: string, @Body() body: DeleteAppBackupBodyDto) {
-    const sanitizedFilename = sanitizeFilename(body.filename);
+    return this.appLifecycleService.deleteAppBackup({ appUrn: castAppUrn(urn), ...normalizeBackupReference(body) });
+  }
 
-    if (sanitizedFilename !== body.filename || !sanitizedFilename.endsWith('.tar.gz')) {
-      throw new BadRequestException('Invalid backup filename');
-    }
+  @Get(':urn/backend')
+  @ApiResponse({ type: BackupSettingsDto })
+  async getBackupSettings(@Param('urn') urn: string) {
+    return this.backupManager.getBackupSettings(castAppUrn(urn));
+  }
 
-    return this.appLifecycleService.deleteAppBackup({ appUrn: castAppUrn(urn), filename: sanitizedFilename });
+  @Put(':urn/backend')
+  async configureBackup(@Param('urn') urn: string, @Body() body: ConfigureBackupDto) {
+    await this.appLifecycleService.configureBackup({ appUrn: castAppUrn(urn), backendId: body.backendId, config: body.config });
+    return { success: true };
   }
 
   @Get(':urn/:filename/download')

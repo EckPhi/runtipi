@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { acknowledgeWelcome, appContext, appEvents, appLogsEvents, backupAllApps, backupApp, cancelAppJob, changePassword, changeUsername, check, createAgentCredential, createAppStore, createCustomApp, createLink, deleteAppBackup, deleteAppStore, deleteLink, disablePlugin, disableTotp, disableUserConfig, downloadBackup, downloadLocalCertificate, editLink, enablePlugin, enableUserConfig, forwardAuth, getAllAppStores, getApp, getAppBackups, getAppComposeDiff, getAppConfigDiff, getAppJob, getCatalogPlugin, getEditableAppConfig, getEnabledAppStores, getGuestApps, getGuestLinks, getImage, getInstalledApps, getInstalledPlugin, getInstalledPlugins, getLinks, getRandomPort, getTemplateDiff, getTotpUri, getTranslation, getUserConfig, ignoreAppVersion, incrementAllAppVersions, installApp, installPlugin, listAgentCredentials, login, logout, type Options, pullAppStores, register, removePlugin, resetApp, resetPassword, restartAllApps, restartApp, restoreAppBackup, revokeAgentCredential, runtipiLogsEvents, searchApps, searchCatalog, seedDatabase, setAllAppSubnetToNull, setAllAppUpdateAvailable, setupTotp, startAllApps, startAllApps2, startApp, stopAllApps, stopApp, syncWithTemplate, systemLoad, traefik, unignoreAppVersion, uninstallAllApps, uninstallApp, updateAllApps, updateApp, updateAppMetadata, updateAppSettings, updateAppStore, updateCustomApp, updateEditableAppConfig, updateGlobalConfig, updatePlugin, updateUserConfig, updateUserSettings, uploadAppImage, uploadBackup, userContext, verifyTotp } from '../sdk.gen';
-import type { AcknowledgeWelcomeData, AppContextData, AppContextResponse, AppEventsData, AppLogsEventsData, BackupAllAppsData, BackupAppData, BackupAppResponse, CancelAppJobData, CancelAppJobResponse, ChangePasswordData, ChangeUsernameData, CheckData, CheckError, CheckResponse, CreateAgentCredentialData, CreateAgentCredentialResponse, CreateAppStoreData, CreateAppStoreResponse, CreateCustomAppData, CreateCustomAppResponse, CreateLinkData, DeleteAppBackupData, DeleteAppStoreData, DeleteLinkData, DisablePluginData, DisablePluginResponse, DisableTotpData, DisableUserConfigData, DownloadBackupData, DownloadLocalCertificateData, EditLinkData, EnablePluginData, EnablePluginResponse, EnableUserConfigData, ForwardAuthData, GetAllAppStoresData, GetAllAppStoresResponse, GetAppBackupsData, GetAppBackupsResponse, GetAppComposeDiffData, GetAppComposeDiffResponse, GetAppConfigDiffData, GetAppConfigDiffResponse, GetAppData, GetAppJobData, GetAppJobResponse, GetAppResponse, GetCatalogPluginData, GetCatalogPluginResponse, GetEditableAppConfigData, GetEditableAppConfigResponse, GetEnabledAppStoresData, GetEnabledAppStoresResponse, GetGuestAppsData, GetGuestAppsResponse, GetGuestLinksData, GetGuestLinksResponse, GetImageData, GetInstalledAppsData, GetInstalledAppsResponse, GetInstalledPluginData, GetInstalledPluginResponse, GetInstalledPluginsData, GetInstalledPluginsResponse, GetLinksData, GetLinksResponse, GetRandomPortData, GetRandomPortResponse, GetTemplateDiffData, GetTemplateDiffResponse, GetTotpUriData, GetTotpUriResponse, GetTranslationData, GetUserConfigData, GetUserConfigResponse, IgnoreAppVersionData, IncrementAllAppVersionsData, InstallAppData, InstallAppResponse, InstallPluginData, InstallPluginResponse, ListAgentCredentialsData, ListAgentCredentialsResponse, LoginData, LoginResponse, LogoutData, PullAppStoresData, PullAppStoresResponse, RegisterData, RegisterResponse, RemovePluginData, RemovePluginResponse, ResetAppData, ResetAppResponse, ResetPasswordData, ResetPasswordResponse, RestartAllAppsData, RestartAppData, RestartAppResponse, RestoreAppBackupData, RestoreAppBackupResponse, RevokeAgentCredentialData, RuntipiLogsEventsData, SearchAppsData, SearchAppsResponse, SearchCatalogData, SearchCatalogResponse, SeedDatabaseData, SetAllAppSubnetToNullData, SetAllAppUpdateAvailableData, SetupTotpData, StartAllApps2Data, StartAllAppsData, StartAppData, StartAppResponse, StopAllAppsData, StopAppData, StopAppResponse, SyncWithTemplateData, SyncWithTemplateResponse, SystemLoadData, SystemLoadResponse, TraefikData, UnignoreAppVersionData, UninstallAllAppsData, UninstallAppData, UninstallAppResponse, UpdateAllAppsData, UpdateAppData, UpdateAppMetadataData, UpdateAppResponse, UpdateAppSettingsData, UpdateAppSettingsResponse, UpdateAppStoreData, UpdateAppStoreResponse, UpdateCustomAppData, UpdateEditableAppConfigData, UpdateEditableAppConfigResponse, UpdateGlobalConfigData, UpdateGlobalConfigResponse, UpdatePluginData, UpdatePluginResponse, UpdateUserConfigData, UpdateUserSettingsData, UploadAppImageData, UploadBackupData, UserContextData, UserContextResponse, VerifyTotpData, VerifyTotpResponse } from '../types.gen';
+import { acknowledgeWelcome, appContext, appEvents, appLogsEvents, backupAllApps, backupApp, cancelAppJob, changePassword, changeUsername, check, configureBackup, createAgentCredential, createAppStore, createCustomApp, createLink, deleteAppBackup, deleteAppStore, deleteLink, disablePlugin, disableTotp, disableUserConfig, downloadBackup, downloadLocalCertificate, editLink, enablePlugin, enableUserConfig, forwardAuth, getAllAppStores, getApp, getAppBackups, getAppComposeDiff, getAppConfigDiff, getAppJob, getBackupBackends, getBackupSettings, getCatalogPlugin, getEditableAppConfig, getEnabledAppStores, getGuestApps, getGuestLinks, getImage, getInstalledApps, getInstalledPlugin, getInstalledPlugins, getLinks, getRandomPort, getTemplateDiff, getTotpUri, getTranslation, getUserConfig, ignoreAppVersion, incrementAllAppVersions, installApp, installPlugin, listAgentCredentials, login, logout, type Options, pullAppStores, register, removePlugin, resetApp, resetPassword, restartAllApps, restartApp, restoreAppBackup, revokeAgentCredential, runtipiLogsEvents, searchApps, searchCatalog, seedDatabase, setAllAppSubnetToNull, setAllAppUpdateAvailable, setupTotp, startAllApps, startAllApps2, startApp, stopAllApps, stopApp, syncWithTemplate, systemLoad, traefik, unignoreAppVersion, uninstallAllApps, uninstallApp, updateAllApps, updateApp, updateAppMetadata, updateAppSettings, updateAppStore, updateCustomApp, updateEditableAppConfig, updateGlobalConfig, updatePlugin, updateUserConfig, updateUserSettings, uploadAppImage, uploadBackup, userContext, verifyTotp } from '../sdk.gen';
+import type { AcknowledgeWelcomeData, AppContextData, AppContextResponse, AppEventsData, AppLogsEventsData, BackupAllAppsData, BackupAppData, BackupAppResponse, CancelAppJobData, CancelAppJobResponse, ChangePasswordData, ChangeUsernameData, CheckData, CheckError, CheckResponse, ConfigureBackupData, CreateAgentCredentialData, CreateAgentCredentialResponse, CreateAppStoreData, CreateAppStoreResponse, CreateCustomAppData, CreateCustomAppResponse, CreateLinkData, DeleteAppBackupData, DeleteAppStoreData, DeleteLinkData, DisablePluginData, DisablePluginResponse, DisableTotpData, DisableUserConfigData, DownloadBackupData, DownloadLocalCertificateData, EditLinkData, EnablePluginData, EnablePluginResponse, EnableUserConfigData, ForwardAuthData, GetAllAppStoresData, GetAllAppStoresResponse, GetAppBackupsData, GetAppBackupsResponse, GetAppComposeDiffData, GetAppComposeDiffResponse, GetAppConfigDiffData, GetAppConfigDiffResponse, GetAppData, GetAppJobData, GetAppJobResponse, GetAppResponse, GetBackupBackendsData, GetBackupBackendsResponse, GetBackupSettingsData, GetBackupSettingsResponse, GetCatalogPluginData, GetCatalogPluginResponse, GetEditableAppConfigData, GetEditableAppConfigResponse, GetEnabledAppStoresData, GetEnabledAppStoresResponse, GetGuestAppsData, GetGuestAppsResponse, GetGuestLinksData, GetGuestLinksResponse, GetImageData, GetInstalledAppsData, GetInstalledAppsResponse, GetInstalledPluginData, GetInstalledPluginResponse, GetInstalledPluginsData, GetInstalledPluginsResponse, GetLinksData, GetLinksResponse, GetRandomPortData, GetRandomPortResponse, GetTemplateDiffData, GetTemplateDiffResponse, GetTotpUriData, GetTotpUriResponse, GetTranslationData, GetUserConfigData, GetUserConfigResponse, IgnoreAppVersionData, IncrementAllAppVersionsData, InstallAppData, InstallAppResponse, InstallPluginData, InstallPluginResponse, ListAgentCredentialsData, ListAgentCredentialsResponse, LoginData, LoginResponse, LogoutData, PullAppStoresData, PullAppStoresResponse, RegisterData, RegisterResponse, RemovePluginData, RemovePluginResponse, ResetAppData, ResetAppResponse, ResetPasswordData, ResetPasswordResponse, RestartAllAppsData, RestartAppData, RestartAppResponse, RestoreAppBackupData, RestoreAppBackupResponse, RevokeAgentCredentialData, RuntipiLogsEventsData, SearchAppsData, SearchAppsResponse, SearchCatalogData, SearchCatalogResponse, SeedDatabaseData, SetAllAppSubnetToNullData, SetAllAppUpdateAvailableData, SetupTotpData, StartAllApps2Data, StartAllAppsData, StartAppData, StartAppResponse, StopAllAppsData, StopAppData, StopAppResponse, SyncWithTemplateData, SyncWithTemplateResponse, SystemLoadData, SystemLoadResponse, TraefikData, UnignoreAppVersionData, UninstallAllAppsData, UninstallAppData, UninstallAppResponse, UpdateAllAppsData, UpdateAppData, UpdateAppMetadataData, UpdateAppResponse, UpdateAppSettingsData, UpdateAppSettingsResponse, UpdateAppStoreData, UpdateAppStoreResponse, UpdateCustomAppData, UpdateEditableAppConfigData, UpdateEditableAppConfigResponse, UpdateGlobalConfigData, UpdateGlobalConfigResponse, UpdatePluginData, UpdatePluginResponse, UpdateUserConfigData, UpdateUserSettingsData, UploadAppImageData, UploadBackupData, UserContextData, UserContextResponse, VerifyTotpData, VerifyTotpResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1085,6 +1085,21 @@ export const editLinkMutation = (options?: Partial<Options<EditLinkData>>): UseM
     return mutationOptions;
 };
 
+export const getBackupBackendsQueryKey = (options?: Options<GetBackupBackendsData>) => createQueryKey('getBackupBackends', options);
+
+export const getBackupBackendsOptions = (options?: Options<GetBackupBackendsData>) => queryOptions<GetBackupBackendsResponse, DefaultError, GetBackupBackendsResponse, ReturnType<typeof getBackupBackendsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getBackupBackends({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getBackupBackendsQueryKey(options)
+});
+
 export const backupAppMutation = (options?: Partial<Options<BackupAppData>>): UseMutationOptions<BackupAppResponse, DefaultError, Options<BackupAppData>> => {
     const mutationOptions: UseMutationOptions<BackupAppResponse, DefaultError, Options<BackupAppData>> = {
         mutationFn: async (fnOptions) => {
@@ -1167,6 +1182,35 @@ export const getAppBackupsInfiniteOptions = (options: Options<GetAppBackupsData>
         queryKey: getAppBackupsInfiniteQueryKey(options)
     });
     return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const getBackupSettingsQueryKey = (options: Options<GetBackupSettingsData>) => createQueryKey('getBackupSettings', options);
+
+export const getBackupSettingsOptions = (options: Options<GetBackupSettingsData>) => queryOptions<GetBackupSettingsResponse, DefaultError, GetBackupSettingsResponse, ReturnType<typeof getBackupSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getBackupSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getBackupSettingsQueryKey(options)
+});
+
+export const configureBackupMutation = (options?: Partial<Options<ConfigureBackupData>>): UseMutationOptions<unknown, DefaultError, Options<ConfigureBackupData>> => {
+    const mutationOptions: UseMutationOptions<unknown, DefaultError, Options<ConfigureBackupData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await configureBackup({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
 };
 
 export const downloadBackupQueryKey = (options: Options<DownloadBackupData>) => createQueryKey('downloadBackup', options);

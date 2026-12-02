@@ -6,6 +6,7 @@ import { LoggerService } from '@/core/logger/logger.service';
 import { ConfigurationService } from '@/core/config/configuration.service';
 import { AppFilesManager } from '@/modules/apps/app-files-manager';
 import { AppsRepository } from '@/modules/apps/apps.repository';
+import type { BackupManager } from '@/modules/backups/backup.manager';
 import { AppEventsQueue } from '@/modules/queue/entities/app-events';
 import type { AppUrn } from '@runtipi/common/types';
 import { fromPartial } from '@total-typescript/shoehorn';
@@ -54,7 +55,7 @@ describe('BackupAppHandler', () => {
     expect(result.requestId).toEqual(expect.any(String));
     expect(statusManager.transitionTo).toHaveBeenCalledWith(12, appUrn, 'backing_up');
     expect(commandFactory.execute).toHaveBeenCalledWith(
-      { appUrn, command: 'backup', requestId: result.requestId, form: { foo: 'bar' }, wasRunningBeforeBackup: false },
+      { appUrn, command: 'backup', requestId: result.requestId, form: { foo: 'bar' }, backendId: 'local', wasRunningBeforeBackup: false },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(statusManager.emitSuccess).toHaveBeenCalledWith({
@@ -63,6 +64,29 @@ describe('BackupAppHandler', () => {
       event: 'backup_success',
       status: 'stopped',
     });
+  });
+
+  it('releases the backend reservation when the job cannot be submitted or fails before the command', async () => {
+    appRepository.getAppByUrn.mockResolvedValue(fromPartial({ id: 12, status: 'stopped', config: { backupBackend: 'fixture:store' } }));
+    const backups = mock<BackupManager>();
+    backups.reserveBackend.mockResolvedValue({ backendId: 'fixture:store' as AppUrn, reservationId: '00000000-0000-4000-8000-000000000000' });
+
+    const rejecting = mock<AppJobService>();
+    rejecting.submit.mockImplementation(() => {
+      throw new Error('busy');
+    });
+    await expect(new BackupAppHandler(appRepository, commandFactory, statusManager, rejecting, config, backups).execute(appUrn)).rejects.toThrow(
+      'busy',
+    );
+    expect(backups.releaseBackendReservation).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000000');
+
+    backups.releaseBackendReservation.mockClear();
+    statusManager.transitionTo.mockRejectedValueOnce(new Error('status failed'));
+    const jobs = new AppJobService(mock<LoggerService>(), mock<SSEService>());
+    await new BackupAppHandler(appRepository, commandFactory, statusManager, jobs, config, backups).execute(appUrn);
+    await flushPromises();
+    expect(commandFactory.execute).not.toHaveBeenCalled();
+    expect(backups.releaseBackendReservation).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000000');
   });
 
   it('restarts the app after backing up an app that was running', async () => {
@@ -201,6 +225,30 @@ describe('RestoreAppHandler', () => {
       status: 'running',
       error: 'stop failed',
     });
+  });
+
+  it.each([
+    ['the command fails before reaching the backend', () => appEventsQueue.publish.mockResolvedValue({ success: false, message: 'stop failed' })],
+    ['the restore command cannot be published', () => appEventsQueue.publish.mockRejectedValue(new Error('queue unavailable'))],
+  ])('releases the backend reservation when %s', async (_, arrange) => {
+    appRepository.getAppByUrn.mockResolvedValue(fromPartial({ id: 24, status: 'running', config: {} }));
+    arrange();
+    const backups = mock<BackupManager>();
+    const reservation = '00000000-0000-4000-8000-000000000000';
+
+    const handler = new RestoreAppHandler(
+      appRepository,
+      appEventsQueue,
+      statusManager,
+      appFilesManager,
+      startAppHandler,
+      new AppOperationsService(mock<AppJobService>(), mock<LoggerService>()),
+      backups,
+    );
+    await handler.execute(appUrn, { filename: 'snapshot123', backendId: 'fixture:store', backendReservation: reservation });
+    await flushPromises();
+
+    expect(backups.releaseBackendReservation).toHaveBeenCalledWith(reservation);
   });
 
   it('marks the app stopped when restore fails after it stops the app', async () => {

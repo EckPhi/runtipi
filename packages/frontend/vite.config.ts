@@ -44,7 +44,8 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:3000',
-        changeOrigin: true,
+        // Preserve the browser host so the backend can verify session request origins.
+        changeOrigin: false,
       },
     },
     allowedHosts: true,

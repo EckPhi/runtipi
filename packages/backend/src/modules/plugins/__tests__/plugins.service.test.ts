@@ -16,6 +16,7 @@ import { fromPartial } from '@total-typescript/shoehorn';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mock } from 'vitest-mock-extended';
 import type { PluginsRepository } from '../plugins.repository';
+import { BackupConfigStore } from '../backup-config-store';
 import { PluginsService } from '../plugins.service';
 
 class InMemoryPluginsRepository {
@@ -57,7 +58,13 @@ const setup = async (options: { version?: string; stores?: AppStore[] } = {}) =>
   config.getConfig.mockReturnValue(
     fromPartial({ architecture: 'amd64', directories: { dataDir: DATA_DIR, appDataDir: APP_DATA_DIR, appDir: APP_DIR } }),
   );
-  config.get.mockImplementation(((key: string) => (key === 'version' ? (options.version ?? '4.1.0') : undefined)) as never);
+  config.get.mockImplementation(((key: string) =>
+    key === 'version'
+      ? (options.version ?? '4.1.0')
+      : key === 'directories'
+        ? { dataDir: DATA_DIR, appDataDir: APP_DATA_DIR, appDir: APP_DIR }
+        : undefined) as never);
+  config.get.calledWith('directories').mockReturnValue(fromPartial({ dataDir: DATA_DIR, appDataDir: APP_DATA_DIR, appDir: APP_DIR }));
   const logger = mock<LoggerService>();
   const appStores = mock<AppStoreService>();
   appStores.getAllAppStores.mockResolvedValue(options.stores ?? [createMockAppStore({ slug: 'store', enabled: true })]);
@@ -66,7 +73,14 @@ const setup = async (options: { version?: string; stores?: AppStore[] } = {}) =>
   await marketplace.initialize();
 
   const repository = new InMemoryPluginsRepository();
-  const service = new PluginsService(repository as unknown as PluginsRepository, marketplace, config, logger, new AsyncMutex());
+  const service = new PluginsService(
+    repository as unknown as PluginsRepository,
+    marketplace,
+    config,
+    logger,
+    new AsyncMutex(),
+    new BackupConfigStore(config),
+  );
 
   return { service, repository, marketplace, logger, appStores };
 };
@@ -541,4 +555,22 @@ describe('PluginsService', () => {
       expect(await service.getComposePlugins({ plugins: { [TAILSCALE]: { ENABLED: true } } })).toEqual([]);
     });
   });
+});
+
+it('reinstalls a backup backend with its original generated repository key', async () => {
+  await createPluginInStore('store', {
+    id: 'demo',
+    capabilities: ['backup-backend'],
+    settings: {
+      global: [{ type: 'random', label: 'Repository key', env_variable: 'KEY', required: false }],
+      per_app: [],
+    },
+  });
+  const { service, repository } = await setup();
+  await service.installPlugin(URN);
+  const original = repository.rows.get(URN)!.globalConfig.KEY;
+  expect(original).toBeTruthy();
+  await service.removePlugin(URN);
+  await service.installPlugin(URN);
+  expect(repository.rows.get(URN)!.globalConfig.KEY).toBe(original);
 });

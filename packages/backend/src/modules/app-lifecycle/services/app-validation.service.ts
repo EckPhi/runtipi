@@ -2,13 +2,14 @@ import { TranslatableError } from '@/common/error/translatable-error';
 import { isBelowMinTipiVersion } from '@/common/helpers/version-helpers';
 import { ConfigurationService } from '@/core/config/configuration.service';
 import { LoggerService } from '@/core/logger/logger.service';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { type } from 'arktype';
 import type { AppInfo } from '@runtipi/common/schemas';
 import type { AppUrn } from '@runtipi/common/types';
 import validator from 'validator';
 import { AppsRepository } from '../../apps/apps.repository';
 import { PluginsService } from '../../plugins/plugins.service';
+import { BackupManager } from '../../backups/backup.manager';
 import { appFormSchema } from '../dto/app-lifecycle.dto';
 
 type ParsedForm = typeof appFormSchema.infer;
@@ -20,6 +21,7 @@ export class AppValidationService {
     private readonly config: ConfigurationService,
     private readonly logger: LoggerService,
     private readonly plugins: PluginsService,
+    @Optional() private readonly backups?: BackupManager,
   ) {}
 
   /**
@@ -121,6 +123,7 @@ export class AppValidationService {
 
   public async validateInstallSettings(appUrn: AppUrn, appInfo: AppInfo, form: ParsedForm) {
     await this.validateDemoModeLimit();
+    await this.backups?.validateAppBackupConfig(appUrn, form);
     this.validateDomainSettings(form);
     this.validateArchitecture(appUrn, appInfo);
     this.validateMinTipiVersion(appUrn, appInfo.min_tipi_version);
@@ -158,6 +161,7 @@ export class AppValidationService {
       throw new TranslatableError('SYSTEM_ERROR_INVALID_BODY', undefined, HttpStatus.BAD_REQUEST, { cause: form });
     }
 
+    await this.backups?.validateAppBackupConfig(appUrn, form);
     this.validateDomainSettings(form);
     this.validateExposability(appUrn, appInfo, form);
     this.validateForceExpose(appUrn, appInfo, form.exposed);

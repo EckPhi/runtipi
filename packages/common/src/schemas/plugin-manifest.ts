@@ -1,6 +1,7 @@
 import { type } from 'arktype';
 import { arkAppUrn } from '../types/app-urn.js';
 import { formFieldSchema } from './app-info.js';
+import { backupBackendSchema } from './backup-backend.js';
 
 export const PLUGIN_CAPABILITIES = ['compose', 'backup-backend', 'dashboard-widget'] as const;
 export type PluginCapability = (typeof PLUGIN_CAPABILITIES)[number];
@@ -97,6 +98,7 @@ export const pluginManifestObjectSchema = type({
     .narrow((v, ctx) => (new Set(v).size === v.length ? true : ctx.mustBe('a list without duplicates'))),
   settings: pluginSettingsSchema.default(() => ({ global: [], per_app: [] })),
   app_settings: pluginAppSettingsSchema.optional(),
+  backup_backend: backupBackendSchema.optional(),
 });
 
 const TEMPLATE_REGEX = /\{\{\s*([^}]*?)\s*\}\}/g;
@@ -123,22 +125,34 @@ export const getManifestReferenceErrors = (manifest: typeof pluginManifestObject
     }
   }
 
-  if (!manifest.app_settings) return errors;
-
-  if (!manifest.capabilities.includes('compose')) {
-    errors.push('app_settings requires the compose capability');
-  }
-
-  for (const [index, patch] of manifest.app_settings.compose_patches.entries()) {
-    if (!isBooleanAppField(patch.when)) {
-      errors.push(`compose_patches[${index}].when must name a boolean per-app setting`);
+  if (manifest.app_settings) {
+    if (!manifest.capabilities.includes('compose')) {
+      errors.push('app_settings requires the compose capability');
     }
 
-    for (const reference of patchStrings(patch).flatMap(getTemplateReferences)) {
-      const [scope, key = ''] = reference.split(/\.(.*)/s);
-      const known = reference === 'RUNTIPI_APP_ID' || (scope === 'plugin' && globalKeys.has(key)) || (scope === 'app' && appFields.has(key));
+    for (const [index, patch] of manifest.app_settings.compose_patches.entries()) {
+      if (!isBooleanAppField(patch.when)) {
+        errors.push(`compose_patches[${index}].when must name a boolean per-app setting`);
+      }
 
-      if (!known) errors.push(`compose_patches[${index}] uses an unknown template {{${reference}}}`);
+      for (const reference of patchStrings(patch).flatMap(getTemplateReferences)) {
+        const [scope, key = ''] = reference.split(/\.(.*)/s);
+        const known = reference === 'RUNTIPI_APP_ID' || (scope === 'plugin' && globalKeys.has(key)) || (scope === 'app' && appFields.has(key));
+
+        if (!known) errors.push(`compose_patches[${index}] uses an unknown template {{${reference}}}`);
+      }
+    }
+  }
+
+  if (manifest.backup_backend) {
+    if (!manifest.capabilities.includes('backup-backend')) {
+      errors.push('backup_backend requires the backup-backend capability');
+    }
+    for (const [name, reference] of Object.entries(manifest.backup_backend.environment)) {
+      const fields = reference.scope === 'global' ? manifest.settings.global : manifest.settings.per_app;
+      if (!/^[A-Z_][A-Z0-9_]*$/.test(name) || name.startsWith('RUNTIPI_') || !fields.some(({ env_variable }) => env_variable === reference.setting)) {
+        errors.push(`backup_backend environment variable ${name} must be a valid non-reserved name and reference a declared setting`);
+      }
     }
   }
 

@@ -6,13 +6,14 @@ import type { Plugin } from '@/core/database/drizzle/types';
 import { LoggerService } from '@/core/logger/logger.service';
 import type { AsyncMutex } from '@/utils/mutex/async-mutex';
 import { APP_ASYNC_MUTEX } from '@/utils/mutex/mutex.module';
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import type { DynamicComposeSchemaYaml, PluginAppSettings, PluginCapability, PluginManifest } from '@runtipi/common/schemas';
 import type { AppUrn } from '@runtipi/common/types';
 import { type } from 'arktype';
 import { type ComposePlugin, getApplicableServices } from '../docker/builders/plugin-patches';
 import { MarketplaceService } from '../marketplace/marketplace.service';
 import { type PluginConfig, validateAppPluginConfig, validatePluginConfig } from './plugin-config.helpers';
+import { BackupConfigStore } from './backup-config-store';
 import { PluginsRepository } from './plugins.repository';
 
 export type PluginIncompatibilityReason = 'min_tipi_version' | 'unavailable' | 'deprecated';
@@ -38,6 +39,7 @@ export class PluginsService {
     private readonly config: ConfigurationService,
     private readonly logger: LoggerService,
     @Inject(APP_ASYNC_MUTEX) private readonly mutex: AsyncMutex,
+    @Optional() private readonly backupConfigs?: BackupConfigStore,
   ) {}
 
   private async withLock<T>(urn: AppUrn, fn: () => Promise<T>) {
@@ -239,13 +241,17 @@ export class PluginsService {
 
       const { appName: pluginId, appStoreId } = extractAppUrn(urn);
       let config: PluginConfig = {};
+      const retained = (await this.backupConfigs?.read(urn)) ?? {};
 
       return this.installStaged(
         urn,
         (staged) => {
           const manifest = this.assertInstallable(urn, staged);
           this.assertCompatible(urn, manifest);
-          config = this.validateGlobalConfig(urn, manifest, globalConfig);
+          const carried = manifest.capabilities.includes('backup-backend')
+            ? Object.fromEntries(Object.entries(retained).filter(([key]) => manifest.settings.global.some((field) => field.env_variable === key)))
+            : {};
+          config = this.validateGlobalConfig(urn, manifest, { ...carried, ...globalConfig });
           return manifest;
         },
         async (manifest) => {
@@ -318,7 +324,9 @@ export class PluginsService {
 
   public async removePlugin(urn: AppUrn) {
     return this.withLock(urn, async () => {
-      await this.getInstalledOrThrow(urn);
+      const installed = await this.getInstalledOrThrow(urn);
+      const manifest = await this.marketplace.getInstalledPluginInfo(urn).catch(() => null);
+      if (!manifest || manifest.capabilities.includes('backup-backend')) await this.backupConfigs?.save(urn, installed.globalConfig);
       await this.repository.deletePlugin(urn);
 
       try {

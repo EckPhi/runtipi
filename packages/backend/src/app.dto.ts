@@ -1,6 +1,7 @@
 import { type } from 'arktype';
 import { createArkDto } from 'nestjs-arktype';
 
+import { backupBackendIdSchema } from '@runtipi/common/schemas';
 import { UserDto } from './modules/user/dto/user.dto';
 
 import { LOG_LEVEL_ENUM } from './core/logger/logger.service';
@@ -22,6 +23,7 @@ export const settingsSchema = type({
   listenIp: 'string.ip.v4',
   localDomain: 'string.trim',
   logLevel: type.enumerated(...Object.values(LOG_LEVEL_ENUM)),
+  backupBackend: backupBackendIdSchema.optional(),
   maxBackups: type('number.integer | string.integer.parse').to('0 <= number <= 100'),
   persistTraefikConfig: 'boolean',
   port: type('number.integer | string.integer.parse').to('0 <= number <= 65535'),

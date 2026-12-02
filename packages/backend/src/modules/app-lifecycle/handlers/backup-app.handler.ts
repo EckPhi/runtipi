@@ -1,7 +1,8 @@
 import { TranslatableError } from '@/common/error/translatable-error';
 import { ConfigurationService } from '@/core/config/configuration.service';
-import { ConflictException, HttpStatus, Injectable } from '@nestjs/common';
+import { ConflictException, HttpStatus, Injectable, Optional } from '@nestjs/common';
 import type { AppUrn } from '@runtipi/common/types';
+import { BackupManager } from '../../backups/backup.manager';
 import { AppsRepository } from '../../apps/apps.repository';
 import { AppLifecycleCommandFactory } from '../app-lifecycle-command.factory';
 import { AppJobService } from '../services/app-job.service';
@@ -16,6 +17,7 @@ export class BackupAppHandler implements ILifecycleHandler {
     private readonly statusManager: StatusManagerService,
     private readonly jobs: AppJobService,
     private readonly config: ConfigurationService,
+    @Optional() private readonly backups?: BackupManager,
   ) {}
 
   async execute(appUrn: AppUrn): Promise<HandlerResult> {
@@ -26,32 +28,48 @@ export class BackupAppHandler implements ILifecycleHandler {
     if (!app) throw new TranslatableError('APP_ERROR_APP_NOT_FOUND', { id: appUrn }, HttpStatus.NOT_FOUND);
     if (app.status !== 'running' && app.status !== 'stopped') throw new ConflictException('Wait for the current app operation to finish.');
 
-    const request: HandlerResult = this.jobs.submit(appUrn, 'backup', async (context) => {
-      await this.statusManager.transitionTo(app.id, appUrn, 'backing_up');
+    const backendId = String(app.config.backupBackend || this.config.get('userSettings')?.backupBackend || 'local');
+    const selection = this.backups ? await this.backups.reserveBackend(appUrn, backendId) : { backendId, reservationId: undefined };
+    // The reservation holds a copy of the backend secrets: release it whenever the
+    // command does not consume it (rejected submit, failure before the command).
+    let request: HandlerResult;
+    try {
+      request = this.jobs.submit(appUrn, 'backup', async (context) => {
+        try {
+          await this.statusManager.transitionTo(app.id, appUrn, 'backing_up');
 
-      const result = await this.commandFactory.execute(
-        {
-          command: 'backup',
-          appUrn,
-          requestId: request.requestId,
-          form: app.config,
-          wasRunningBeforeBackup: app.status === 'running',
-        },
-        context,
-      );
+          const result = await this.commandFactory.execute(
+            {
+              command: 'backup',
+              appUrn,
+              requestId: request.requestId,
+              form: app.config,
+              backendId: selection.backendId,
+              ...(selection.reservationId ? { backendReservation: selection.reservationId } : {}),
+              wasRunningBeforeBackup: app.status === 'running',
+            },
+            context,
+          );
 
-      const status = 'rollbackSucceeded' in result && result.rollbackSucceeded === false ? 'stopped' : app.status;
+          const status = 'rollbackSucceeded' in result && result.rollbackSucceeded === false ? 'stopped' : app.status;
 
-      if (result.success) {
-        await this.statusManager.emitSuccess({ appId: app.id, appUrn, event: 'backup_success', status });
-      } else if (context.signal.aborted && 'rollbackSucceeded' in result && result.rollbackSucceeded === true) {
-        await this.statusManager.transitionTo(app.id, appUrn, status);
-      } else {
-        await this.statusManager.emitError({ appId: app.id, appUrn, event: 'backup_error', status, error: result.message });
-      }
+          if (result.success) {
+            await this.statusManager.emitSuccess({ appId: app.id, appUrn, event: 'backup_success', status });
+          } else if (context.signal.aborted && 'rollbackSucceeded' in result && result.rollbackSucceeded === true) {
+            await this.statusManager.transitionTo(app.id, appUrn, status);
+          } else {
+            await this.statusManager.emitError({ appId: app.id, appUrn, event: 'backup_error', status, error: result.message });
+          }
 
-      return result;
-    });
+          return result;
+        } finally {
+          this.backups?.releaseBackendReservation(selection.reservationId);
+        }
+      });
+    } catch (error) {
+      this.backups?.releaseBackendReservation(selection.reservationId);
+      throw error;
+    }
 
     return request;
   }

@@ -6,6 +6,7 @@ import { BackupsService } from '@/modules/backups/backups.service';
 import type { AgentIdentity } from '@/modules/agent-credentials/agent-credentials.service';
 import { McpOperationsService } from './mcp-operations.service';
 import { ToolRegistry } from './tool-registry';
+import { normalizeBackupReference } from '../backups/backup-reference';
 import { validateBackupFilename } from './transfer-validation';
 import { urnSchema, appInput, backupInput, toolOutputs } from './tool-contracts';
 
@@ -21,14 +22,15 @@ export class McpBackupTools {
     tools.add(
       'list_backups',
       'List app backups.',
-      type({ urn: urnSchema, page: 'number.integer >= 1 = 1', pageSize: '1 <= number.integer <= 100 = 10' }),
+      type({ urn: urnSchema, page: 'number.integer >= 1 = 1', pageSize: '1 <= number.integer <= 100 = 10', backendId: 'string?' }),
       toolOutputs.list_backups,
-      ({ urn, page, pageSize }) => this.backups.getAppBackups({ appUrn: castAppUrn(urn), page, pageSize }),
+      ({ urn, page, pageSize, backendId }) =>
+        this.backups.getAppBackups({ appUrn: castAppUrn(urn), page, pageSize, ...(backendId ? { backendId } : {}) }),
       true,
     );
 
-    tools.add('delete_backup', 'Permanently delete an app backup.', backupInput, toolOutputs.delete_backup, async ({ urn, filename }) => {
-      await this.lifecycle.deleteAppBackup({ appUrn: castAppUrn(urn), filename: validateBackupFilename(filename) });
+    tools.add('delete_backup', 'Permanently delete an app backup.', backupInput, toolOutputs.delete_backup, async ({ urn, ...reference }) => {
+      await this.lifecycle.deleteAppBackup({ appUrn: castAppUrn(urn), ...normalizeBackupReference(reference) });
       return { success: true };
     });
 
@@ -67,10 +69,15 @@ export class McpBackupTools {
       this.operations.start(identity, castAppUrn(urn), 'backup', () => this.lifecycle.backupApp({ appUrn: castAppUrn(urn) })),
     );
 
-    tools.add('restore_backup', 'Restore an app backup, replacing current app data.', backupInput, toolOutputs.restore_backup, ({ urn, filename }) =>
-      this.operations.start(identity, castAppUrn(urn), 'restore', () =>
-        this.lifecycle.restoreApp({ appUrn: castAppUrn(urn), filename: validateBackupFilename(filename) }),
-      ),
+    tools.add(
+      'restore_backup',
+      'Restore an app backup, replacing current app data.',
+      backupInput,
+      toolOutputs.restore_backup,
+      ({ urn, ...reference }) =>
+        this.operations.start(identity, castAppUrn(urn), 'restore', () =>
+          this.lifecycle.restoreApp({ appUrn: castAppUrn(urn), ...normalizeBackupReference(reference) }),
+        ),
     );
   }
 }

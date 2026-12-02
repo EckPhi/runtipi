@@ -8,7 +8,7 @@ import { ArchiveService } from '@/core/archive/archive.service';
 import { ConfigurationService } from '@/core/config/configuration.service';
 import { FilesystemService } from '@/core/filesystem/filesystem.service';
 import { LoggerService } from '@/core/logger/logger.service';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import type { AppUrn } from '@runtipi/common/types';
 import { Effect } from 'effect';
 import { AppFilesManager } from '../apps/app-files-manager';
@@ -27,6 +27,10 @@ import {
 } from './backup-policy';
 import { RestoreTransaction } from './restore-transaction';
 import { DockerService } from '../docker/docker.service';
+import { LocalArchiveBackend } from './backends/local-archive.backend';
+import { BackupBackendResolver } from './backends/backup-backend.resolver';
+import type { BackupBackend } from './backends/backup-backend';
+import type { PluginConfig } from '../plugins/plugin-config.helpers';
 import type { AppJobContext } from '../app-lifecycle/services/app-job.service';
 
 export class BackupRecoveryError extends Error {}
@@ -50,6 +54,7 @@ export class BackupManager implements OnModuleInit {
     private readonly appFilesManager: AppFilesManager,
     private readonly appsRepository: AppsRepository,
     private readonly docker: DockerService,
+    @Optional() private readonly backends?: BackupBackendResolver,
   ) {
     this.archiveFiles = new BackupArchive(filesystem, logger);
     this.resources = new BackupResources(filesystem, logger);
@@ -120,30 +125,71 @@ export class BackupManager implements OnModuleInit {
     }
   }
 
-  public async backupApp(appUrn: AppUrn, wasRunning = false, context?: AppJobContext) {
-    const filename = await this.createBackup(appUrn, wasRunning, context);
+  private localBackend(appUrn: AppUrn) {
+    return new LocalArchiveBackend(appUrn, this.archiveManager, this.logger, this.config, this.filesystem);
+  }
 
-    try {
-      const app = await this.appsRepository.getAppByUrn(appUrn);
-      const maxBackups = app?.maxBackups ?? this.config.get('userSettings').maxBackups;
-      await this.cleanupOldBackups(appUrn, maxBackups);
-    } catch (error) {
-      this.logger.warn(`Failed to clean old backups for ${appUrn}:`, error);
+  private withBackend<T>(
+    appUrn: AppUrn,
+    id: string | undefined,
+    task: (backend: BackupBackend) => Promise<T>,
+    reservationId?: string,
+    signal?: AbortSignal,
+  ) {
+    const local = this.localBackend(appUrn);
+    if (!this.backends) {
+      if (id && id !== 'local') throw new Error('Backup plugin support is unavailable');
+      return task(local);
     }
+    return this.backends.withBackend(appUrn, id, local, task, reservationId, signal);
+  }
 
-    return filename;
+  async reserveBackend(appUrn: AppUrn, backendId?: string) {
+    return this.backends ? this.backends.reserve(appUrn, backendId) : { backendId: backendId ?? 'local', reservationId: undefined };
+  }
+
+  assertBackendReservation(appUrn: AppUrn, backendId?: string, token?: string) {
+    if (token) this.backends?.assertReservation(appUrn, backendId ?? 'local', token);
+  }
+
+  releaseBackendReservation(id?: string) {
+    this.backends?.releaseReservation(id);
+  }
+
+  public async backupApp(appUrn: AppUrn, wasRunning = false, context?: AppJobContext, backendId?: string, reservationId?: string) {
+    return this.withBackend(
+      appUrn,
+      backendId,
+      async (backend) => {
+        const id = await this.createWithBackend(appUrn, backend, wasRunning, context);
+        try {
+          const app = await this.appsRepository.getAppByUrn(appUrn);
+          await backend.prune(app?.maxBackups ?? this.config.get('userSettings').maxBackups);
+        } catch (error) {
+          this.logger.warn(`Failed to clean old backups for ${appUrn}:`, error);
+        }
+        return id;
+      },
+      reservationId,
+      context?.signal,
+    );
   }
 
   public async createBackup(appUrn: AppUrn, wasRunning = false, context?: AppJobContext, options?: { mode: 'full' }) {
+    return this.createWithBackend(appUrn, this.localBackend(appUrn), wasRunning, context, options);
+  }
+
+  private async createWithBackend(appUrn: AppUrn, backend: BackupBackend, wasRunning = false, context?: AppJobContext, options?: { mode: 'full' }) {
     context?.signal.throwIfAborted();
     await this.reconcileRestore(appUrn);
 
     const policy = options?.mode === 'full' ? { stop: true } : await this.appFilesManager.getAppBackupPolicy(appUrn);
     const include = policy.include === undefined ? undefined : normalizeBackupIncludes(policy.include);
-    const { appName, appStoreId, backupDir, userConfigDir } = this.getBackupPaths(appUrn);
-    const { snapshotRoot, archiveRoot } = this.getStagingPaths();
-    const backupFilename = `${appName}-${appStoreId}-${Date.now()}.tar.gz`;
+    const { userConfigDir } = this.getBackupPaths(appUrn);
+    const { snapshotRoot: localRoot, archiveRoot } = this.getStagingPaths();
+    const snapshotRoot = backend.info.id === 'local' ? localRoot : path.join(path.dirname(archiveRoot), '.plugin-staging');
     const manager = this;
+    const preserveMetadata = backend.info.id !== 'local';
 
     await Promise.all([snapshotRoot, archiveRoot].map((directory) => fs.promises.mkdir(directory, { recursive: true })));
 
@@ -152,7 +198,6 @@ export class BackupManager implements OnModuleInit {
         Effect.gen(function* () {
           const temporaryDirectory = yield* manager.resources.temporaryDirectory(path.join(snapshotRoot, 'snapshot-'));
           const contentDirectory = path.join(temporaryDirectory, 'content');
-          const archivePath = path.join(temporaryDirectory, backupFilename);
 
           yield* backupStep(async () => {
             await requireFilesystemSuccess(manager.filesystem.createDirectory(contentDirectory), 'Failed to create temporary backup directory');
@@ -179,19 +224,25 @@ export class BackupManager implements OnModuleInit {
               if (include) {
                 for (const selected of include) await assertBackupPath(appDataDir, selected);
               }
-              await manager.archiveFiles.stageBackupDirectory(appDataDir, path.join(contentDirectory, 'app-data'), 'app data', (source) => {
-                copyFilter();
-                const relative = path.relative(appDataDir, source);
-                return (
-                  path.basename(source) !== 'backups' &&
-                  (include === undefined ||
-                    relative === '' ||
-                    include.some(
-                      (selected) =>
-                        selected === '.' || relative === selected || relative.startsWith(`${selected}/`) || selected.startsWith(`${relative}/`),
-                    ))
-                );
-              });
+              await manager.archiveFiles.stageBackupDirectory(
+                appDataDir,
+                path.join(contentDirectory, 'app-data'),
+                'app data',
+                (source) => {
+                  copyFilter();
+                  const relative = path.relative(appDataDir, source);
+                  return (
+                    path.basename(source) !== 'backups' &&
+                    (include === undefined ||
+                      relative === '' ||
+                      include.some(
+                        (selected) =>
+                          selected === '.' || relative === selected || relative.startsWith(`${selected}/`) || selected.startsWith(`${relative}/`),
+                      ))
+                  );
+                },
+                preserveMetadata,
+              );
 
               if (include !== undefined) {
                 const { migrationIds } = await manager.appsRepository.getMigrationState(appUrn);
@@ -205,13 +256,20 @@ export class BackupManager implements OnModuleInit {
                   'Failed to write backup manifest',
                 );
               } else {
-                await manager.archiveFiles.stageBackupDirectory(appInstalledDir, path.join(contentDirectory, 'app'), 'app files', copyFilter);
+                await manager.archiveFiles.stageBackupDirectory(
+                  appInstalledDir,
+                  path.join(contentDirectory, 'app'),
+                  'app files',
+                  copyFilter,
+                  preserveMetadata,
+                );
                 if (await manager.filesystem.isDirectory(userConfigDir)) {
                   await manager.archiveFiles.stageBackupDirectory(
                     userConfigDir,
                     path.join(contentDirectory, 'user-config'),
                     'user configuration',
                     copyFilter,
+                    preserveMetadata,
                   );
                 }
 
@@ -245,26 +303,11 @@ export class BackupManager implements OnModuleInit {
                 optional: name === 'user-config' || (include !== undefined && name === 'app'),
               });
             }
-
-            context?.progress('archiving');
-            await manager.archiveManager.createTarGz(contentDirectory, archivePath, context?.signal);
-            manager.archiveFiles.validateRestoreArchiveEntries(await manager.archiveManager.listTarGz(archivePath));
-            await requireFilesystemSuccess(manager.filesystem.createDirectory(backupDir), 'Failed to create backup directory');
           });
 
-          const privateDirectory = yield* manager.resources.temporaryDirectory(path.join(archiveRoot, '.runtipi-backup-'));
-          const privateArchive = path.join(privateDirectory, backupFilename);
-          yield* backupStep(() =>
-            requireFilesystemSuccess(manager.filesystem.copyFile(archivePath, privateArchive), 'Failed to copy backup archive'),
-          );
-          yield* backupStep(async () => {
-            context?.disableCancellation();
-            context?.progress('saving');
-            await manager.publishStagedBackup(privateArchive, path.join(backupDir, backupFilename));
-          });
-
+          const entry = yield* backupStep(() => backend.create(contentDirectory, context));
           manager.logger.info('Backup completed!');
-          return backupFilename;
+          return entry.id;
         }),
       ),
     );
@@ -281,7 +324,25 @@ export class BackupManager implements OnModuleInit {
     }
   }
 
-  public async restoreApp(appUrn: AppUrn, filename: string, options?: { allowPartial: boolean }): Promise<MigrationBackupState | null> {
+  public async restoreApp(
+    appUrn: AppUrn,
+    filename: string,
+    options?: { allowPartial: boolean; backendId?: string; reservationId?: string },
+  ): Promise<MigrationBackupState | null> {
+    return this.withBackend(
+      appUrn,
+      options?.backendId ?? 'local',
+      (backend) => this.restoreWithBackend(appUrn, filename, backend, options),
+      options?.reservationId,
+    );
+  }
+
+  private async restoreWithBackend(
+    appUrn: AppUrn,
+    filename: string,
+    backend: BackupBackend,
+    options?: { allowPartial: boolean },
+  ): Promise<MigrationBackupState | null> {
     // A new restore replaces data that is still waiting on its restore hook.
     await this.reconcileRestore(appUrn, { pendingHook: 'defer' });
     if ((await this.appsRepository.getRestoreJournal(appUrn))?.phase === 'hooks-pending') {
@@ -289,17 +350,20 @@ export class BackupManager implements OnModuleInit {
       await this.docker.stopAppMigrations(appUrn);
     }
     const manager = this;
+    const restorePrefix =
+      backend.info.id === 'local'
+        ? '/tmp/runtipi-restore-'
+        : path.join(this.config.get('directories').dataDir, 'backups', '.plugin-staging', 'restore-');
 
     return runBackupEffect(
       Effect.scoped(
         Effect.gen(function* () {
-          const restoreParentDir = yield* manager.resources.temporaryDirectory('/tmp/runtipi-restore-');
+          const restoreParentDir = yield* manager.resources.temporaryDirectory(restorePrefix);
           const restoreDir = path.join(restoreParentDir, 'extracted');
 
           return yield* backupStep(async () => {
             let migrationState: MigrationBackupState | null = null;
 
-            const { backupPath: archive } = manager.getBackupFilePath(appUrn, filename);
             const { userConfigDir } = manager.getBackupPaths(appUrn);
 
             manager.logger.info('Restoring app from backup...');
@@ -310,24 +374,15 @@ export class BackupManager implements OnModuleInit {
               throw new Error('Failed to create temporary restore directory');
             }
 
-            const restoreArchive = path.join(restoreParentDir, '.runtipi-restore-archive.tar.gz');
-            await manager.archiveFiles.copyRestoreArchive(archive, restoreArchive);
-
-            const entries = await manager.archiveManager.listTarGz(restoreArchive);
+            const entries = await backend.restore(filename, restoreDir);
             manager.archiveFiles.validateRestoreArchiveEntries(entries);
-
-            manager.logger.info('Extracting archive...');
-            const { stderr, stdout } = await manager.archiveManager.extractTarGz(restoreArchive, restoreDir);
-            manager.logger.debug('--- archiveManager.extractTarGz ---');
-            manager.logger.debug('stderr:', stderr);
-            manager.logger.debug('stdout:', stdout);
 
             const manifestPath = path.join(restoreDir, backupManifestFilename);
             if (await manager.filesystem.isFile(manifestPath)) {
               if (!options?.allowPartial) throw new Error('Partial backups cannot be used for migration rollback');
               const manifest = parseBackupManifest(await manager.filesystem.readJsonFile(manifestPath));
               validatePartialEntries(entries, manifest.include);
-              await manager.restorePartial(appUrn, restoreDir, manifest);
+              await manager.restorePartial(appUrn, restoreDir, manifest, backend.info.id !== 'local');
               return null;
             }
 
@@ -374,6 +429,7 @@ export class BackupManager implements OnModuleInit {
               ],
               targetState,
               options?.allowPartial,
+              backend.info.id !== 'local',
             );
 
             return migrationState;
@@ -399,7 +455,7 @@ export class BackupManager implements OnModuleInit {
     }
   }
 
-  private async restorePartial(appUrn: AppUrn, restoreDir: string, manifest: BackupManifest) {
+  private async restorePartial(appUrn: AppUrn, restoreDir: string, manifest: BackupManifest, preserveMetadata = false) {
     const extracted = path.join(restoreDir, 'app-data');
     await this.archiveFiles.validateRestoreDirectory(extracted, { allowSymlinks: true, rejectHardLinks: true });
     const source = await fs.promises.realpath(extracted);
@@ -416,6 +472,7 @@ export class BackupManager implements OnModuleInit {
       })),
       state,
       true,
+      preserveMetadata,
     );
   }
 
@@ -448,72 +505,70 @@ export class BackupManager implements OnModuleInit {
     return metadata.version === 1 && typeof metadata.initialized === 'boolean' && uniqueMigrationIds;
   }
 
-  public async deleteBackup(appUrn: AppUrn, filename: string) {
-    const { backupPath } = this.getBackupFilePath(appUrn, filename);
-
-    if (await this.filesystem.pathExists(backupPath)) {
-      await this.filesystem.removeFile(backupPath);
-    }
+  public async deleteBackup(appUrn: AppUrn, filename: string, backendId = 'local') {
+    return this.withBackend(appUrn, backendId, (backend) => backend.delete(filename));
   }
 
   public async cleanupOldBackups(appUrn: AppUrn, maxBackups: number) {
-    if (!maxBackups) {
-      return;
-    }
-
-    const backups = await this.listBackupsByAppId(appUrn);
-
-    if (backups.length <= maxBackups) {
-      return;
-    }
-
-    backups.sort((a, b) => b.date - a.date);
-
-    const backupsToDelete = backups.slice(maxBackups);
-    this.logger.info(`Cleaning up ${backupsToDelete.length} old backup(s) for ${appUrn}...`);
-
-    await Promise.all(backupsToDelete.map((backup) => this.deleteBackup(appUrn, backup.id)));
-    this.logger.info(`Cleanup completed for ${appUrn}`);
+    return this.localBackend(appUrn).prune(maxBackups);
   }
 
   public async deleteAppBackupsByUrn(appUrn: AppUrn): Promise<void> {
-    const backups = await this.listBackupsByAppId(appUrn);
-
-    await Promise.all(backups.map((backup) => this.deleteBackup(appUrn, backup.id)));
+    await this.backends?.deleteRepositories(appUrn);
+    const local = this.localBackend(appUrn);
+    for (const backup of await local.list()) await local.delete(backup.id);
   }
 
   public async listBackupsByAppId(appUrn: AppUrn) {
-    const { backupDir: backupsDir } = this.getBackupPaths(appUrn);
+    return this.localBackend(appUrn).list();
+  }
 
-    if (!(await this.filesystem.isDirectory(backupsDir))) {
-      return [];
-    }
+  public async getBackups(appUrn: AppUrn, backendId?: string) {
+    return this.withBackend(appUrn, backendId, async (backend) => ({ backend: backend.info, data: await backend.list() }));
+  }
 
-    try {
-      const list = await this.filesystem.listFiles(backupsDir);
+  public async getBackupSettings(appUrn: AppUrn) {
+    const app = await this.appsRepository.getAppByUrn(appUrn);
+    if (!app) throw new Error('App not found');
+    const available = await this.availableBackends();
+    const plugins = { ...(app.config.plugins as Record<string, PluginConfig> | undefined) };
+    for (const backend of available)
+      if (backend.id !== 'local' && !plugins[backend.id]) plugins[backend.id] = (await this.backends?.retainedAppSettings(appUrn, backend.id)) ?? {};
+    return {
+      selected: this.backends ? await this.backends.selectedId(appUrn) : 'local',
+      override: String(app.config.backupBackend || 'inherit'),
+      global: this.config.get('userSettings').backupBackend || 'local',
+      available,
+      plugins,
+    };
+  }
 
-      const backups = await Promise.all(
-        list.map(async (backup) => {
-          if (sanitizeFilename(backup) !== backup || !backup.endsWith('.tar.gz') || backup.startsWith('.')) {
-            return null;
-          }
+  public async availableBackends() {
+    return this.backends ? this.backends.available() : [{ id: 'local', name: 'Local archive', download: true, fields: [] }];
+  }
 
-          const backupPath = path.join(backupsDir, backup);
+  public async validateBackend(id: string) {
+    if (!(await this.availableBackends()).some((backend) => backend.id === id)) throw new BadRequestException(`Backup backend ${id} is unavailable`);
+  }
 
-          if (!(await this.filesystem.isFile(backupPath))) {
-            return null;
-          }
+  // Only the backend selection: `plugins` is validated by PluginsService.resolveAppPluginConfig,
+  // which keeps stored backup-backend settings (written by configureBackup) untouched.
+  public async validateAppBackupConfig(appUrn: AppUrn, form: { backupBackend?: unknown }) {
+    if (!form.backupBackend) return;
+    const app = await this.appsRepository.getAppByUrn(appUrn);
+    if (form.backupBackend !== app?.config.backupBackend) await this.validateBackend(String(form.backupBackend));
+  }
 
-          const stats = await this.filesystem.getStats(backupPath);
-          return { id: backup, size: stats.size, date: stats.mtime.getTime() };
-        }),
-      );
-
-      return backups.filter((backup) => backup !== null);
-    } catch (error) {
-      this.logger.error(`Error listing backups for app ${appUrn}:`, error);
-      return [];
-    }
+  public async configureBackup(appUrn: AppUrn, backendId: string, input: PluginConfig) {
+    if (this.config.get('demoMode')) throw new Error('Not allowed in demo mode');
+    const app = await this.appsRepository.getAppByUrn(appUrn);
+    if (!app) throw new Error('App not found');
+    const selected = backendId === 'inherit' ? this.config.get('userSettings').backupBackend || 'local' : backendId;
+    const values = this.backends ? await this.backends.validateSettings(selected, input) : {};
+    const plugins = { ...(app.config.plugins as Record<string, PluginConfig> | undefined), ...(selected === 'local' ? {} : { [selected]: values }) };
+    await this.appsRepository.updateAppById(app.id, {
+      config: { ...app.config, backupBackend: backendId === 'inherit' ? undefined : backendId, plugins },
+    });
   }
 
   public async getBackupPath(appUrn: AppUrn, filename: string): Promise<string> {

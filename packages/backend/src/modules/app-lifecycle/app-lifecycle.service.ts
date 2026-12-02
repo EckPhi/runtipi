@@ -22,6 +22,8 @@ import { UninstallAppHandler } from './handlers/uninstall-app.handler';
 import { UpdateAppHandler } from './handlers/update-app.handler';
 import { UpdateConfigHandler } from './handlers/update-config.handler';
 import { BackupAppHandler } from './handlers/backup-app.handler';
+import { normalizeBackupReference } from '../backups/backup-reference';
+import type { PluginConfig } from '../plugins/plugin-config.helpers';
 import { RestoreAppHandler } from './handlers/restore-app.handler';
 
 export type BulkCommand = 'start' | 'stop' | 'restart' | 'update';
@@ -104,17 +106,39 @@ export class AppLifecycleService {
     return this.operations.admit(params.appUrn, () => this.backupAppHandler.execute(params.appUrn));
   }
 
-  public async restoreApp(params: { appUrn: AppUrn; filename: string }) {
-    return this.operations.admit(params.appUrn, () => this.restoreAppHandler.execute(params.appUrn, { filename: params.filename }));
+  public async restoreApp(params: { appUrn: AppUrn; filename: string; backendId?: string }) {
+    const reference = normalizeBackupReference(
+      params.backendId ? { backendId: params.backendId, id: params.filename } : { filename: params.filename },
+    );
+    return this.operations.admit(params.appUrn, async () => {
+      const selection = await this.backupManager.reserveBackend(params.appUrn, reference.backendId);
+      try {
+        return await this.restoreAppHandler.execute(params.appUrn, { ...reference, backendReservation: selection.reservationId });
+      } catch (error) {
+        this.backupManager.releaseBackendReservation(selection.reservationId);
+        throw error;
+      }
+    });
   }
 
-  public async deleteAppBackup(params: { appUrn: AppUrn; filename: string }) {
+  public async deleteAppBackup(params: { appUrn: AppUrn; filename: string; backendId?: string }) {
     return this.operations.admit(params.appUrn, async () => {
       const release = await this.mutex.acquire(params.appUrn);
 
       try {
         await this.appMigrationService.reconcile(params.appUrn, { pendingHook: 'defer' });
-        await this.backupManager.deleteBackup(params.appUrn, params.filename);
+        await this.backupManager.deleteBackup(params.appUrn, params.filename, ...(params.backendId ? [params.backendId] : []));
+      } finally {
+        release();
+      }
+    });
+  }
+
+  public async configureBackup(params: { appUrn: AppUrn; backendId: string; config: PluginConfig }) {
+    return this.operations.admit(params.appUrn, async () => {
+      const release = await this.mutex.acquire(params.appUrn);
+      try {
+        await this.backupManager.configureBackup(params.appUrn, params.backendId, params.config);
       } finally {
         release();
       }

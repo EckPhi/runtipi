@@ -69,6 +69,7 @@ export type AppContextDto = {
         sessionMaxAgeInDays: number;
         sslPort: number;
         timeZone: string;
+        backupBackend?: string | 'local';
         experimental_insecureCookie?: boolean;
         themeBase?: string;
         themeColor?: string;
@@ -91,6 +92,7 @@ export type UserSettingsBody = {
     allowErrorMonitoring?: boolean;
     appDataPath?: string;
     appsRepoUrl?: string;
+    backupBackend?: string | 'local';
     demoMode?: boolean;
     dnsIp?: string;
     domain?: string;
@@ -550,6 +552,23 @@ export type SearchPluginsDto = {
             description: string;
             title?: string;
         };
+        backup_backend?: {
+            commands: {
+                create: Array<string>;
+                delete: Array<string>;
+                list: Array<string>;
+                prune: Array<string>;
+                restore: Array<string>;
+            };
+            environment: {
+                [key: string]: {
+                    scope: 'global' | 'per_app';
+                    setting: string;
+                };
+            };
+            image: string;
+            version: 1;
+        };
         min_tipi_version?: string;
         website?: string;
     }>;
@@ -635,6 +654,23 @@ export type PluginDetailsDto = {
             description: string;
             title?: string;
         };
+        backup_backend?: {
+            commands: {
+                create: Array<string>;
+                delete: Array<string>;
+                list: Array<string>;
+                prune: Array<string>;
+                restore: Array<string>;
+            };
+            environment: {
+                [key: string]: {
+                    scope: 'global' | 'per_app';
+                    setting: string;
+                };
+            };
+            image: string;
+            version: 1;
+        };
         min_tipi_version?: string;
         website?: string;
     };
@@ -716,6 +752,23 @@ export type PluginDetailsDto = {
                 }>;
                 description: string;
                 title?: string;
+            };
+            backup_backend?: {
+                commands: {
+                    create: Array<string>;
+                    delete: Array<string>;
+                    list: Array<string>;
+                    prune: Array<string>;
+                    restore: Array<string>;
+                };
+                environment: {
+                    [key: string]: {
+                        scope: 'global' | 'per_app';
+                        setting: string;
+                    };
+                };
+                image: string;
+                version: 1;
             };
             min_tipi_version?: string;
             website?: string;
@@ -813,6 +866,23 @@ export type InstalledPluginsDto = {
                 description: string;
                 title?: string;
             };
+            backup_backend?: {
+                commands: {
+                    create: Array<string>;
+                    delete: Array<string>;
+                    list: Array<string>;
+                    prune: Array<string>;
+                    restore: Array<string>;
+                };
+                environment: {
+                    [key: string]: {
+                        scope: 'global' | 'per_app';
+                        setting: string;
+                    };
+                };
+                image: string;
+                version: 1;
+            };
             min_tipi_version?: string;
             website?: string;
         } | null;
@@ -906,6 +976,23 @@ export type InstalledPluginDto = {
             }>;
             description: string;
             title?: string;
+        };
+        backup_backend?: {
+            commands: {
+                create: Array<string>;
+                delete: Array<string>;
+                list: Array<string>;
+                prune: Array<string>;
+                restore: Array<string>;
+            };
+            environment: {
+                [key: string]: {
+                    scope: 'global' | 'per_app';
+                    setting: string;
+                };
+            };
+            image: string;
+            version: 1;
         };
         min_tipi_version?: string;
         website?: string;
@@ -1029,6 +1116,7 @@ export type AppJobDto = {
 };
 
 export type AppFormBody = {
+    backupBackend?: string | 'local';
     domain?: string;
     enableAuth?: boolean;
     exposed?: boolean;
@@ -1087,6 +1175,14 @@ export type EditLinkBodyDto = {
     isVisibleOnGuestDashboard?: boolean;
 };
 
+export type BackupBackendsDto = {
+    backends: Array<{
+        download: boolean;
+        id: string;
+        name: string;
+    }>;
+};
+
 export type BackupRequestDto = {
     /**
      * a UUID
@@ -1095,22 +1191,75 @@ export type BackupRequestDto = {
 };
 
 export type RestoreAppBackupDto = {
-    filename: string;
+    backendId?: string | 'local';
+    filename?: string;
+    id?: string;
 };
 
 export type GetAppBackupsDto = {
+    backend: {
+        download: boolean;
+        id: string;
+        name: string;
+    };
     currentPage: number;
     data: Array<{
+        backendId: string;
+        backendName: string;
         date: number;
+        download: boolean;
         id: string;
-        size: number;
+        size: number | null;
     }>;
     lastPage: number;
     total: number;
 };
 
 export type DeleteAppBackupBodyDto = {
-    filename: string;
+    backendId?: string | 'local';
+    filename?: string;
+    id?: string;
+};
+
+export type BackupSettingsDto = {
+    available: Array<{
+        download: boolean;
+        fields: Array<{
+            env_variable: string;
+            label: string;
+            required: boolean;
+            type: 'boolean' | 'email' | 'fqdn' | 'fqdnip' | 'ip' | 'number' | 'password' | 'random' | 'text' | 'url';
+            default?: number | string | boolean;
+            encoding?: 'base64' | 'hex';
+            hint?: string;
+            max?: number;
+            min?: number;
+            options?: Array<{
+                label: string;
+                value: string;
+            }>;
+            pattern_error?: string;
+            placeholder?: string;
+            regex?: string;
+        }>;
+        id: string;
+        name: string;
+    }>;
+    global: string;
+    override: string;
+    plugins: {
+        [key: string]: {
+            [key: string]: number | string | boolean;
+        };
+    };
+    selected: string;
+};
+
+export type ConfigureBackupDto = {
+    backendId: string | 'inherit' | 'local';
+    config?: {
+        [key: string]: number | string | boolean;
+    };
 };
 
 export type GetUserConfigDto = {
@@ -2182,6 +2331,19 @@ export type EditLinkResponses = {
     200: unknown;
 };
 
+export type GetBackupBackendsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/backups/backends';
+};
+
+export type GetBackupBackendsResponses = {
+    default: BackupBackendsDto;
+};
+
+export type GetBackupBackendsResponse = GetBackupBackendsResponses[keyof GetBackupBackendsResponses];
+
 export type BackupAppData = {
     body?: never;
     path: {
@@ -2231,6 +2393,7 @@ export type GetAppBackupsData = {
         urn: string;
     };
     query?: {
+        backendId?: string | 'local';
         page?: number | string;
         pageSize?: number | string;
     };
@@ -2242,6 +2405,34 @@ export type GetAppBackupsResponses = {
 };
 
 export type GetAppBackupsResponse = GetAppBackupsResponses[keyof GetAppBackupsResponses];
+
+export type GetBackupSettingsData = {
+    body?: never;
+    path: {
+        urn: string;
+    };
+    query?: never;
+    url: '/api/backups/{urn}/backend';
+};
+
+export type GetBackupSettingsResponses = {
+    default: BackupSettingsDto;
+};
+
+export type GetBackupSettingsResponse = GetBackupSettingsResponses[keyof GetBackupSettingsResponses];
+
+export type ConfigureBackupData = {
+    body: ConfigureBackupDto;
+    path: {
+        urn: string;
+    };
+    query?: never;
+    url: '/api/backups/{urn}/backend';
+};
+
+export type ConfigureBackupResponses = {
+    200: unknown;
+};
 
 export type DownloadBackupData = {
     body?: never;

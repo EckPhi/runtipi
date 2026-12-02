@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import fs from 'node:fs';
 import path from 'node:path';
+import { TranslatableError } from '@/common/error/translatable-error';
 import { extractAppUrn } from '@/common/helpers/app-helpers';
 import { pLimit, sanitizeFilename } from '@/common/helpers/file-helpers';
 import { ArchiveService } from '@/core/archive/archive.service';
@@ -34,6 +35,21 @@ import type { PluginConfig } from '../plugins/plugin-config.helpers';
 import type { AppJobContext } from '../app-lifecycle/services/app-job.service';
 
 export class BackupRecoveryError extends Error {}
+
+/**
+ * The error shown for a failed backup. A `TranslatableError` keeps its key and parameters, so the dashboard can show it
+ * in the user's language. Other errors keep their message.
+ */
+export const describeBackupError = (error: unknown): { error: string; errorParams: Record<string, string> | null } => {
+  if (error instanceof TranslatableError) {
+    const response = error.getResponse() as { message: string; intlParams?: Record<string, string | undefined> };
+    const params = Object.entries(response.intlParams ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+
+    return { error: response.message, errorParams: Object.fromEntries(params) };
+  }
+
+  return { error: error instanceof Error ? error.message : String(error), errorParams: null };
+};
 
 export type MigrationBackupState = {
   version: 1;
@@ -157,6 +173,23 @@ export class BackupManager implements OnModuleInit {
   }
 
   public async backupApp(appUrn: AppUrn, wasRunning = false, context?: AppJobContext, backendId?: string, reservationId?: string) {
+    let id: string;
+
+    try {
+      id = await this.backupWithBackend(appUrn, wasRunning, context, backendId, reservationId);
+    } catch (error) {
+      // A cancelled job is not a failed backup.
+      if (!context?.signal.aborted) {
+        await this.recordBackupResult(appUrn, { success: false, ...describeBackupError(error) });
+      }
+      throw error;
+    }
+
+    await this.recordBackupResult(appUrn, { success: true });
+    return id;
+  }
+
+  private async backupWithBackend(appUrn: AppUrn, wasRunning: boolean, context?: AppJobContext, backendId?: string, reservationId?: string) {
     return this.withBackend(
       appUrn,
       backendId,
@@ -173,6 +206,14 @@ export class BackupManager implements OnModuleInit {
       reservationId,
       context?.signal,
     );
+  }
+
+  private async recordBackupResult(appUrn: AppUrn, result: Parameters<AppsRepository['recordBackupResult']>[1]) {
+    try {
+      await this.appsRepository.recordBackupResult(appUrn, result);
+    } catch (error) {
+      this.logger.warn(`Failed to record the backup status of ${appUrn}:`, error);
+    }
   }
 
   public async createBackup(appUrn: AppUrn, wasRunning = false, context?: AppJobContext, options?: { mode: 'full' }) {
@@ -517,6 +558,11 @@ export class BackupManager implements OnModuleInit {
     await this.backends?.deleteRepositories(appUrn);
     const local = this.localBackend(appUrn);
     for (const backup of await local.list()) await local.delete(backup.id);
+  }
+
+  /** The backend an app's backups go to. Only reads the settings, the backend is not started. */
+  public async getSelectedBackendId(appUrn: AppUrn) {
+    return this.backends ? this.backends.selectedId(appUrn) : 'local';
   }
 
   public async listBackupsByAppId(appUrn: AppUrn) {

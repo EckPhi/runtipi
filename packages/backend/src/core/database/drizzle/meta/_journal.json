@@ -253,6 +253,20 @@
       "when": 1795778321990,
       "tag": "0035_plugins",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795842398407,
+      "tag": "0036_dashboard_widgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796045107204,
+      "tag": "0037_backup_error_params",
+      "breakpoints": true
     }
   ]
 }

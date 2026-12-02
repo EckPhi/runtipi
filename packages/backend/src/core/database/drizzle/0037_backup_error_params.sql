@@ -1,0 +1,1 @@
+ALTER TABLE "app_backup_status" ADD COLUMN "last_error_params" jsonb;

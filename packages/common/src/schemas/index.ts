@@ -44,6 +44,9 @@ import type {
   PluginSettings,
 } from './plugin-manifest.js';
 
+import { WIDGET_METRICS, WIDGET_PERIODS, WIDGET_SOURCE_TYPES, WIDGET_SOURCES, WIDGET_TYPES, pluginWidgetSchema } from './plugin-widget.js';
+import type { PluginWidget, PluginWidgetInput, WidgetMetric, WidgetPeriod, WidgetSource, WidgetType } from './plugin-widget.js';
+
 import { type SSE, type Topic, sseSchema } from './sse.js';
 import { appJobSchema, type AppJob } from './app-job.js';
 export { backupBackendSchema, backupBackendIdSchema, backupEntrySchema, backupIdSchema, backupReferenceSchema } from './backup-backend.js';
@@ -104,4 +107,16 @@ export {
   type PluginManifest,
   type PluginManifestInput,
   type PluginSettings,
+  WIDGET_METRICS,
+  WIDGET_PERIODS,
+  WIDGET_SOURCE_TYPES,
+  WIDGET_SOURCES,
+  WIDGET_TYPES,
+  pluginWidgetSchema,
+  type PluginWidget,
+  type PluginWidgetInput,
+  type WidgetMetric,
+  type WidgetPeriod,
+  type WidgetSource,
+  type WidgetType,
 };

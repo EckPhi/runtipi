@@ -1,4 +1,5 @@
 import { mockPlatform } from '@/tests/helpers/mock-platform';
+import { TranslatableError } from '@/common/error/translatable-error';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ArchiveService } from '@/core/archive/archive.service';
@@ -84,6 +85,33 @@ test.each(['tar terminated by SIGTERM', 'tar failed with exit code 2'])(
     expect(docker.composeApp.mock.calls.map(([, command]) => command)).toEqual(['stop', 'up --detach --remove-orphans']);
   },
 );
+
+test('records the outcome of each backup for the dashboard', async () => {
+  const { manager, archive, apps } = await setup();
+
+  await manager.backupApp(appUrn, false);
+  expect(apps.recordBackupResult).toHaveBeenLastCalledWith(appUrn, { success: true });
+
+  archive.createTarGz.mockRejectedValueOnce(new Error('No space left on device'));
+  await expect(manager.backupApp(appUrn, false)).rejects.toThrow('No space left on device');
+  expect(apps.recordBackupResult).toHaveBeenLastCalledWith(appUrn, { success: false, error: 'No space left on device', errorParams: null });
+
+  archive.createTarGz.mockRejectedValueOnce(new TranslatableError('APP_ERROR_APP_NOT_FOUND', { id: appUrn, other: undefined }));
+  await expect(manager.backupApp(appUrn, false)).rejects.toThrow();
+  expect(apps.recordBackupResult).toHaveBeenLastCalledWith(appUrn, {
+    success: false,
+    error: 'APP_ERROR_APP_NOT_FOUND',
+    errorParams: { id: appUrn },
+  });
+});
+
+test('still completes a backup when its status cannot be recorded', async () => {
+  const { manager, apps, logger } = await setup();
+  apps.recordBackupResult.mockRejectedValue(new Error('database unavailable'));
+
+  await expect(manager.backupApp(appUrn, false)).resolves.toMatch(/\.tar\.gz$/);
+  expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('backup status'), expect.any(Error));
+});
 
 test('restarts the app before compressing its immutable snapshot', async () => {
   const { manager, archive, appDataDir, backupDir, docker } = await setup();

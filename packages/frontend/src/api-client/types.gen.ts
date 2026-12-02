@@ -532,6 +532,7 @@ export type SearchPluginsDto = {
         tipi_version: number;
         urn: string;
         version: string;
+        widgets: Array<unknown>;
         app_settings?: {
             applies_to: {
                 exclude_network_mode: boolean;
@@ -634,6 +635,7 @@ export type PluginDetailsDto = {
         tipi_version: number;
         urn: string;
         version: string;
+        widgets: Array<unknown>;
         app_settings?: {
             applies_to: {
                 exclude_network_mode: boolean;
@@ -733,6 +735,7 @@ export type PluginDetailsDto = {
             tipi_version: number;
             urn: string;
             version: string;
+            widgets: Array<unknown>;
             app_settings?: {
                 applies_to: {
                     exclude_network_mode: boolean;
@@ -846,6 +849,7 @@ export type InstalledPluginsDto = {
             tipi_version: number;
             urn: string;
             version: string;
+            widgets: Array<unknown>;
             app_settings?: {
                 applies_to: {
                     exclude_network_mode: boolean;
@@ -957,6 +961,7 @@ export type InstalledPluginDto = {
         tipi_version: number;
         urn: string;
         version: string;
+        widgets: Array<unknown>;
         app_settings?: {
             applies_to: {
                 exclude_network_mode: boolean;
@@ -1434,6 +1439,77 @@ export type CreatedAgentCredentialDto = {
         name: string;
     };
     token: string;
+};
+
+export type DashboardWidgetsDto = {
+    widgets: Array<{
+        hidden: boolean;
+        key: string;
+        pluginName: string;
+        pluginUrn: string;
+        refreshSeconds: number;
+        source: 'app-backups' | 'app-resources' | 'app-storage';
+        title: string;
+        type: 'list' | 'progress' | 'stat' | 'timeseries';
+        widgetId: string;
+    }>;
+};
+
+export type DashboardWidgetDataDto = {
+    data: {
+        columns: Array<'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size'>;
+        hiddenRows: number;
+        rows: Array<{
+            error: string | null;
+            errorParams: {
+                [key: string]: string;
+            } | null;
+            name: string;
+            share: number | null;
+            status: 'error' | 'none' | 'ok' | 'unknown' | null;
+            urn: string;
+            values: Array<{
+                kind: 'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size';
+                value: number | null;
+            }>;
+        }>;
+        type: 'list';
+    } | {
+        kind: 'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size';
+        points: Array<{
+            t: number;
+            value: number;
+        }>;
+        type: 'timeseries';
+    } | {
+        percent: number | null;
+        total: {
+            kind: 'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size';
+            value: number | null;
+        } | null;
+        type: 'progress';
+        value: {
+            kind: 'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size';
+            value: number | null;
+        };
+    } | {
+        secondary: {
+            kind: 'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size';
+            value: number | null;
+        } | null;
+        type: 'stat';
+        value: {
+            kind: 'apps' | 'backup_count' | 'backup_size' | 'cpu' | 'failures' | 'growth' | 'last_backup' | 'memory' | 'size';
+            value: number | null;
+        };
+    } | null;
+    key: string;
+    sampledAt: number | null;
+    status: 'ok' | 'pending';
+};
+
+export type DashboardWidgetPreferencesBodyDto = {
+    hidden: Array<string>;
 };
 
 export type UserContextData = {
@@ -2767,6 +2843,47 @@ export type RevokeAgentCredentialData = {
 export type RevokeAgentCredentialResponses = {
     200: unknown;
 };
+
+export type GetDashboardWidgetsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/dashboard/widgets';
+};
+
+export type GetDashboardWidgetsResponses = {
+    default: DashboardWidgetsDto;
+};
+
+export type GetDashboardWidgetsResponse = GetDashboardWidgetsResponses[keyof GetDashboardWidgetsResponses];
+
+export type GetDashboardWidgetDataData = {
+    body?: never;
+    path?: never;
+    query: {
+        key: string;
+    };
+    url: '/api/dashboard/widgets/data';
+};
+
+export type GetDashboardWidgetDataResponses = {
+    default: DashboardWidgetDataDto;
+};
+
+export type GetDashboardWidgetDataResponse = GetDashboardWidgetDataResponses[keyof GetDashboardWidgetDataResponses];
+
+export type SetDashboardWidgetPreferencesData = {
+    body: DashboardWidgetPreferencesBodyDto;
+    path?: never;
+    query?: never;
+    url: '/api/dashboard/widgets/preferences';
+};
+
+export type SetDashboardWidgetPreferencesResponses = {
+    default: DashboardWidgetsDto;
+};
+
+export type SetDashboardWidgetPreferencesResponse = SetDashboardWidgetPreferencesResponses[keyof SetDashboardWidgetPreferencesResponses];
 
 export type SeedDatabaseData = {
     body?: never;

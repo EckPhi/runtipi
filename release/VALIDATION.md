@@ -1,5 +1,20 @@
 # Plugin release validation
 
+## Production startup regression (2026-12-12)
+
+- Shipped `v4.12.0-plugins.1` reproduced the fatal missing `express` error in a
+  disposable production-image test with PostgreSQL and RabbitMQ.
+- Nest ServeStaticModule uses `createRequire` to load Express at runtime. The
+  final image must install it, and the backend bundle must externalize it.
+- The corrected Linux ARM64 image serves `/api/health` and the built frontend.
+  The release workflow now runs this probe for each architecture before exposing
+  the version tag or creating its draft release.
+- The probe uses disposable services and temporary filesystems, the image's
+  default startup command, and no host data, ports, or Docker socket. It does
+  not establish CLI upgrade/recovery or live app lifecycle compatibility.
+
+## Original preparation evidence
+
 Prepared against fork develop `9d5ac9d8adb6327f1604fdea252a13d8bc171ccb`
 (which contains official v4.12.0). No upstream develop synchronization performed.
 

@@ -1,0 +1,50 @@
+# Disposable production-image probe: no host mounts, published ports or persistent volumes.
+services:
+  runtipi-db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_USER: tipi
+      POSTGRES_DB: tipi
+      POSTGRES_PASSWORD: smoke-test-only
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U tipi -d tipi']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  queue:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: tipi
+      RABBITMQ_DEFAULT_PASS: smoke-test-only
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 2s
+      timeout: 10s
+      retries: 30
+  runtipi:
+    image: ${SMOKE_IMAGE:?Set SMOKE_IMAGE to the production image}
+    depends_on:
+      runtipi-db:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      ROOT_FOLDER_HOST: /smoke
+      TIPI_VERSION: v4.12.0
+      POSTGRES_PASSWORD: smoke-test-only
+      RABBITMQ_HOST: queue
+      RABBITMQ_USERNAME: tipi
+      RABBITMQ_PASSWORD: smoke-test-only
+      # Avoid fetching an external catalog during this startup-only probe.
+      APPS_REPO_URL: http://127.0.0.1:9/empty
+    # Match the runtime mountpoints while exercising the image's default CMD.
+    tmpfs:
+      - /data:mode=0755
+      - /cache:mode=0755
+      - /app-data:mode=0755
+    healthcheck:
+      test: ['CMD', 'curl', '--fail', '--silent', 'http://localhost:3000/api/health']
+      interval: 2s
+      timeout: 5s
+      retries: 30

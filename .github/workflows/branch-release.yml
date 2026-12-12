@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   resolve:
+    # This legacy path requires upstream publishing/CLI credentials. Fork builds use plugin-release.yml.
+    if: github.repository == 'runtipi/runtipi'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.version.outputs.sha }}

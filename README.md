@@ -43,11 +43,12 @@ Visit our website [runtipi.io](https://www.runtipi.io/docs/getting-started/insta
 
 You can find more documentation and tutorials / FAQ on [runtipi.io](https://www.runtipi.io/docs/introduction?utm_source=github&utm_campaign=readme)
 
-```sh
-sudo ./runtipi-cli update v4.1.0-branch.<full-commit-sha>
-```
+## Installing this fork's plugins
 
-These builds are experimental prereleases and can also be selected by `update prerelease`. Use an explicit version to install a particular build. The CLI's existing major-version upgrade restrictions still apply; follow the breaking-update instructions when crossing a major version.
+For an existing official Runtipi v4.12.0 installation, follow the
+[plugin prerelease installation guide](release/INSTALL.md). It keeps the official
+CLI and pins a fork-owned server image. Tailscale and dashboard plugins are
+published through [Mistborn Store](https://github.com/EckPhi/mistborn-store).
 
 ## ❤ Contributing
 

@@ -14,6 +14,7 @@ await Bun.build({
   external: [
     'argon2',
     'class-transformer',
+    'express',
     '@nestjs/typeorm',
     '@nestjs/mongoose',
     '@nestjs/sequelize',

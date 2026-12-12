@@ -111,6 +111,11 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.resolve.outputs.sha }}
             org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
+      - name: Smoke test production image
+        env:
+          IMAGE_REPOSITORY: ${{ steps.image.outputs.repository }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: bash release/smoke-image.sh "$IMAGE_REPOSITORY@$IMAGE_DIGEST"
       - name: Export image digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
